@@ -412,6 +412,35 @@
       }
     }
   },
+  "category": {
+    "produce": "Fruit and vegetables",
+    "bakery": "Bread and bakery",
+    "deli": "Deli",
+    "meat": "Meat",
+    "fish": "Fish",
+    "dairy": "Dairy and eggs",
+    "pasta_rice": "Pasta and rice",
+    "baking": "Flour, sugar and baking",
+    "pantry": "Canned goods, sauces and condiments",
+    "breakfast": "Breakfast",
+    "snacks": "Sweets and snacks",
+    "beverages": "Beverages",
+    "frozen": "Frozen",
+    "household": "Household and cleaning",
+    "personal_care": "Personal care",
+    "baby": "Baby",
+    "pets": "Pets",
+    "other": "Other"
+  },
+  "unit": {
+    "pc": "pcs",
+    "g": "g",
+    "hg": "hg",
+    "kg": "kg",
+    "ml": "ml",
+    "cl": "cl",
+    "l": "l"
+  },
   "validation": {
     "required": "Required"
   }

@@ -412,6 +412,35 @@
       }
     }
   },
+  "category": {
+    "produce": "Frutta e verdura",
+    "bakery": "Pane e forno",
+    "deli": "Gastronomia e salumi",
+    "meat": "Carne",
+    "fish": "Pesce",
+    "dairy": "Latticini e uova",
+    "pasta_rice": "Pasta e riso",
+    "baking": "Farine, zucchero e preparati per dolci",
+    "pantry": "Conserve, sughi e condimenti",
+    "breakfast": "Colazione",
+    "snacks": "Dolci e snack",
+    "beverages": "Bevande",
+    "frozen": "Surgelati",
+    "household": "Casa e pulizia",
+    "personal_care": "Igiene e cura persona",
+    "baby": "Infanzia",
+    "pets": "Animali",
+    "other": "Altro"
+  },
+  "unit": {
+    "pc": "pz",
+    "g": "g",
+    "hg": "hg",
+    "kg": "kg",
+    "ml": "ml",
+    "cl": "cl",
+    "l": "l"
+  },
   "validation": {
     "required": "Campo obbligatorio"
   }

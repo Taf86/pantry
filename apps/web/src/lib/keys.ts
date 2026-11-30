@@ -6,6 +6,7 @@ import type {
 
 export const keys = {
   me: () => ["me"] as const,
+  lookups: () => ["catalog", "lookups"] as const,
   lists: () => ["lists"] as const,
   list: (listId: string) => ["list", listId] as const,
   listMembers: (listId: string) => ["list", listId, "members"] as const,
