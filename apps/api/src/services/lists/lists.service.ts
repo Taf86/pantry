@@ -24,7 +24,7 @@ import type { EventBus } from "../../realtime/events.js";
 import { users } from "../../db/schema/users.js";
 import { claimMutation } from "./mutations.js";
 import { TRPCError } from "@trpc/server";
-import { requireListPermission } from "./membership.js";
+import { lockList, requireListPermission } from "./membership.js";
 
 export const getLists = async (
   deps: ListDeps,
@@ -130,7 +130,7 @@ export const updateList = async (
       return requireList(tx, userId, input.listId);
     }
 
-    await updateLockList(tx, input.listId);
+    await lockList(tx, input.listId);
     await requireListPermission(
       tx,
       input.listId,
@@ -162,7 +162,7 @@ export const deleteList = async (
   const deleted = await deps.db.transaction(async (tx) => {
     if (!(await claimMutation(tx, input.mutationId, userId))) return false;
 
-    await updateLockList(tx, input.listId);
+    await lockList(tx, input.listId);
     await requireListPermission(
       tx,
       input.listId,
@@ -257,7 +257,7 @@ export const setMember = async (
   await deps.db.transaction(async (tx) => {
     if (!(await claimMutation(tx, input.mutationId, actorId))) return;
 
-    const list = await updateLockList(tx, input.listId);
+    const list = await lockList(tx, input.listId);
 
     const members = await tx
       .select({
@@ -343,7 +343,7 @@ export const removeMember = async (
   const removed = await deps.db.transaction(async (tx) => {
     if (!(await claimMutation(tx, mutationId, actorId))) return false;
 
-    await updateLockList(tx, listId);
+    await lockList(tx, listId);
     const required = actorId === userId ? Permission.Read : Permission.Manage;
     await requireListPermission(tx, listId, actorId, required);
 
@@ -428,20 +428,6 @@ const asMember = (userId: string) =>
 
 const memberCan = (required: number) =>
   sql`(${listMembers.permissions} & ${required}) = ${required}`;
-
-const updateLockList = async (
-  tx: Executor,
-  listId: string,
-): Promise<{ tenantId: string }> => {
-  const [row] = await tx
-    .select({ tenantId: lists.tenantId })
-    .from(lists)
-    .where(eq(lists.id, listId))
-    .for("update")
-    .limit(1);
-  if (!row) throw new TRPCError({ code: "FORBIDDEN" });
-  return row;
-};
 
 const assertHasManager = async (
   tx: Executor,
