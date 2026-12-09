@@ -469,18 +469,160 @@ describe("list items", () => {
         }),
       ).rejects.toThrow(/forbidden/i);
     });
+  });
 
-    it("does not link another product yet", async () => {
-      const item = await add("pane");
+  describe("correcting the product", () => {
+    const link = (
+      itemId: string,
+      product: NonNullable<Parameters<typeof updateItem>[2]["product"]>,
+      extra: { quantity?: number; unitCode?: "kg" } = {},
+    ) =>
+      updateItem(deps(), owner, {
+        ...mutation(),
+        listId,
+        itemId,
+        product,
+        ...extra,
+      });
 
-      await expect(
-        updateItem(deps(), owner, {
-          ...mutation(),
-          listId,
-          itemId: item.id,
-          product: { name: "Pane integrale" },
-        }),
-      ).rejects.toThrow(/not supported/i);
+    const aliases = () =>
+      harness.db
+        .select({
+          text: productAliases.normalizedText,
+          productId: productAliases.productId,
+          source: productAliases.source,
+        })
+        .from(productAliases);
+
+    it("links an existing product and marks the item manual", async () => {
+      const milk = await makeProduct("Latte parzialmente scremato");
+      const item = await add("latte ps");
+
+      const updated = await link(item.id, { productId: milk });
+
+      expect(updated).toMatchObject({
+        rawText: "latte ps",
+        product: { id: milk, name: "Latte parzialmente scremato" },
+        resolution: "manual",
+      });
+      expect(events.events).toEqual([
+        { type: "item.upserted", listId, item: updated },
+      ]);
+    });
+
+    it("teaches the text, without its quantity, to the whole tenant", async () => {
+      const milk = await makeProduct("Latte parzialmente scremato");
+      const item = await add("2 l Latte PS");
+
+      await link(item.id, { productId: milk });
+
+      expect(await aliases()).toEqual([
+        { text: "latte ps", productId: milk, source: "user_correction" },
+      ]);
+      const other = await newList();
+      const [next] = await createItems(deps(), owner, {
+        ...mutation(),
+        listId: other,
+        items: [{ id: crypto.randomUUID(), rawText: "latte ps x2" }],
+      });
+      expect(next).toMatchObject({
+        product: { id: milk },
+        resolution: "resolved",
+      });
+    });
+
+    it("overwrites what the text led to before", async () => {
+      await makeProduct("Uova");
+      const organic = await makeProduct("Uova biologiche");
+      const item = await add("uova");
+
+      await link(item.id, { productId: organic });
+
+      expect(await aliases()).toEqual([
+        { text: "uova", productId: organic, source: "user_correction" },
+      ]);
+    });
+
+    it("creates the product named by the user", async () => {
+      const item = await add("2 kg roba strana");
+
+      const updated = await link(item.id, {
+        name: "Patate novelle",
+        categoryCode: "produce",
+      });
+
+      expect(updated).toMatchObject({
+        product: { name: "Patate novelle", categoryCode: "produce" },
+        resolution: "manual",
+      });
+      expect(await productRow(updated!.product!.id)).toMatchObject({
+        normalizedName: "patate novelle",
+        origin: "user",
+        createdBy: owner,
+        useCount: 1,
+        lastQuantity: 2,
+        lastUnitCode: "kg",
+      });
+    });
+
+    it("takes the product a new name already belongs to, as it is", async () => {
+      const potatoes = await makeProduct("Patate", { categoryCode: "produce" });
+      const item = await add("tuberi");
+
+      const updated = await link(item.id, {
+        name: "PATATE",
+        categoryCode: "other",
+      });
+
+      expect(updated?.product).toEqual({
+        id: potatoes,
+        name: "Patate",
+        categoryCode: "produce",
+      });
+      expect(await harness.db.select().from(products)).toHaveLength(1);
+    });
+
+    it("counts the use of the linked product with the item's measure", async () => {
+      const apples = await makeProduct("Mele");
+      const item = await add("frutta");
+
+      await link(
+        item.id,
+        { productId: apples },
+        { quantity: 3, unitCode: "kg" },
+      );
+
+      expect(await productRow(apples)).toMatchObject({
+        useCount: 1,
+        lastQuantity: 3,
+        lastUnitCode: "kg",
+      });
+    });
+
+    it("refuses a product of another tenant and changes nothing", async () => {
+      const theirs = await makeProduct("Latte", { tenantId: OTHER_TENANT_ID });
+      const item = await add("latte");
+
+      await expect(link(item.id, { productId: theirs })).rejects.toThrow(
+        /product not existing/i,
+      );
+      expect((await getItems(deps(), owner, listId))[0]).toEqual(item);
+      expect(await aliases()).toEqual([]);
+    });
+
+    it("refuses a name with nothing to normalize", async () => {
+      const item = await add("latte");
+
+      await expect(link(item.id, { name: "!!!" })).rejects.toThrow(
+        /letters or digits/i,
+      );
+    });
+
+    it("creates nothing for an item that no longer exists", async () => {
+      expect(
+        await link(crypto.randomUUID(), { name: "Patate novelle" }),
+      ).toBeNull();
+      expect(await harness.db.select().from(products)).toEqual([]);
     });
   });
 

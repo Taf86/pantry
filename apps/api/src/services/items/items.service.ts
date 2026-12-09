@@ -22,6 +22,7 @@ import { products } from "../../db/schema/products.js";
 import type { EventBus } from "../../realtime/events.js";
 import { lockList, requireListPermission } from "../lists/membership.js";
 import { claimMutation } from "../lists/mutations.js";
+import { learnAlias, productOfLink } from "./learning.js";
 import { resolveItemText } from "./resolve.js";
 
 export interface ItemDeps {
@@ -89,19 +90,15 @@ export const createItems = async (
  * Writes the fields present, last write wins. An item that no longer exists
  * (deleted meanwhile, or gone with a shopping session) is a silent no-op:
  * the result is null and nothing is published.
+ *
+ * Linking another product is a correction: the item becomes `manual`, and its
+ * text learns the product as a `user_correction` alias for the whole tenant.
  */
 export const updateItem = async (
   deps: ItemDeps,
   userId: string,
   input: UpdateItemInput,
 ): Promise<ListItem | null> => {
-  if (input.product !== undefined) {
-    throw new TRPCError({
-      code: "NOT_IMPLEMENTED",
-      message: "Linking an item to another product is not supported yet.",
-    });
-  }
-
   const updated = await deps.db.transaction(async (tx) => {
     if (!(await claimMutation(tx, input.mutationId, userId))) return false;
 
@@ -113,6 +110,21 @@ export const updateItem = async (
       Permission.Read | Permission.Write,
     );
 
+    const where = and(
+      eq(listItems.id, input.itemId),
+      eq(listItems.listId, input.listId),
+    );
+    const [current] = await tx
+      .select({ rawText: listItems.rawText })
+      .from(listItems)
+      .where(where)
+      .limit(1);
+    if (!current) return false;
+
+    const linkedId = input.product
+      ? await productOfLink(tx, tenantId, userId, input.product)
+      : null;
+
     const [row] = await tx
       .update(listItems)
       .set({
@@ -121,20 +133,26 @@ export const updateItem = async (
           unitCode: input.unitCode ?? null,
         }),
         ...(input.note !== undefined && { note: input.note }),
+        ...(linkedId && { productId: linkedId, resolution: "manual" as const }),
         updatedAt: sql`now()`,
       })
-      .where(
-        and(eq(listItems.id, input.itemId), eq(listItems.listId, input.listId)),
-      )
-      .returning({ productId: listItems.productId });
-
+      .where(where)
+      .returning({
+        productId: listItems.productId,
+        quantity: listItems.quantity,
+        unitCode: listItems.unitCode,
+      });
     if (!row) return false;
 
-    if (row.productId && input.quantity != null) {
-      await recordMeasure(tx, tenantId, row.productId, {
-        quantity: input.quantity,
-        unitCode: input.unitCode ?? null,
-      });
+    const measure = {
+      quantity: row.quantity,
+      unitCode: row.unitCode as UnitCode | null,
+    };
+    if (linkedId) {
+      await learnAlias(tx, tenantId, current.rawText, linkedId);
+      await recordUse(tx, tenantId, linkedId, measure);
+    } else if (row.productId && input.quantity != null) {
+      await recordMeasure(tx, tenantId, row.productId, measure);
     }
     return true;
   });
@@ -383,6 +401,17 @@ const readItems = async (
 ): Promise<ListItem[]> => {
   await requireListPermission(deps.db, listId, userId, Permission.Read);
   return selectItems(deps.db, and(eq(listItems.listId, listId), where));
+};
+
+/** Republishes every item of the product, after a change they show. */
+export const publishItemsOfProduct = async (
+  deps: ItemDeps,
+  productId: string,
+): Promise<void> => {
+  publishUpserted(
+    deps,
+    await selectItems(deps.db, eq(listItems.productId, productId)),
+  );
 };
 
 const publishUpserted = (deps: ItemDeps, items: ListItem[]): void => {
