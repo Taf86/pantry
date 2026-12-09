@@ -113,6 +113,8 @@ export const MAX_NAME_LENGTH = 120;
 export const MAX_UNIT_LENGTH = 20;
 export const MAX_NOTE_LENGTH = 500;
 export const MAX_QUANTITY = 1_000_000;
+/** Most items a single create may carry, e.g. a pasted list. */
+export const MAX_ITEMS_PER_CREATE = 50;
 export const MAX_CONTACT_LENGTH = 200;
 /** Most tenants a users list can be filtered by at once. */
 export const MAX_TENANT_FILTER = 100;

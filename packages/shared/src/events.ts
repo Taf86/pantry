@@ -5,12 +5,14 @@ import {
   permissionsSchema,
   userIdSchema,
 } from "./schemas/common.js";
+import { listItemSchema } from "./schemas/items.js";
 import { listSchema } from "./schemas/lists.js";
 
 export const serverEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("item.upserted"),
     listId: entityIdSchema,
+    item: listItemSchema,
   }),
   z.object({
     type: z.literal("item.deleted"),
