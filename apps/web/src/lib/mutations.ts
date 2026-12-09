@@ -1,22 +1,30 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import type {
+  CreateItemsInput,
   CreateListInput,
+  DeleteItemInput,
   DeleteListInput,
+  ListItem,
   ListMembers,
   ListSummary,
+  NewItem,
   RemoveMemberInput,
   SetMemberInput,
+  UpdateItemInput,
   UpdateListInput,
   User,
 } from "@pantry/shared";
-import { Role } from "@pantry/shared";
+import { parseItemText, Role } from "@pantry/shared";
 import i18n from "i18next";
 import { toast } from "@/components/ui/toast";
 import {
+  findItem,
   findListSummary,
+  removeItems,
   removeListMember,
   removeListSummary,
   renameList,
+  upsertItems,
   upsertListSummary,
 } from "./cache";
 import { keys } from "./keys";
@@ -28,6 +36,9 @@ export const MUTATION = {
   listDelete: "lists.delete",
   listMemberSet: "lists.members.set",
   listMemberRemove: "lists.members.remove",
+  itemCreate: "items.create",
+  itemUpdate: "items.update",
+  itemDelete: "items.delete",
 } as const;
 
 export type MutationName = (typeof MUTATION)[keyof typeof MUTATION];
@@ -36,6 +47,9 @@ const QUEUEABLE: ReadonlySet<string> = new Set<string>([
   MUTATION.listCreate,
   MUTATION.listUpdate,
   MUTATION.listDelete,
+  MUTATION.itemCreate,
+  MUTATION.itemUpdate,
+  MUTATION.itemDelete,
 ]);
 
 export const isQueueable = (mutationKey: unknown): boolean =>
@@ -148,6 +162,8 @@ export const registerMutationDefaults = (client: QueryClient): void => {
     retryDelay,
   });
 
+  registerItemMutations(client);
+
   const onlineOnly = { networkMode: "always" as const, retry: false };
   const requireOnline = (): void => {
     if (!onlineManager.isOnline()) throw new OfflineError();
@@ -187,5 +203,122 @@ export const registerMutationDefaults = (client: QueryClient): void => {
     },
     onError: report,
     ...onlineOnly,
+  });
+};
+
+/**
+ * What an item looks like until the server answers: its text as typed, the
+ * measure the shared parser finds in it unless the client chose one, and no
+ * product yet.
+ */
+export const optimisticItem = (
+  listId: string,
+  item: NewItem,
+  createdBy: string | null,
+  now = new Date().toISOString(),
+): ListItem => {
+  const parsed =
+    item.quantity === undefined ? parseItemText(item.rawText) : undefined;
+  return {
+    id: item.id,
+    listId,
+    rawText: item.rawText.trim(),
+    product: null,
+    quantity: parsed ? (parsed.quantity ?? null) : (item.quantity ?? null),
+    unitCode: parsed ? (parsed.unitCode ?? null) : (item.unitCode ?? null),
+    note: item.note ?? null,
+    resolution: "pending",
+    createdBy,
+    createdAt: now,
+    updatedAt: now,
+  };
+};
+
+/**
+ * The item as the update will leave it. A product linked by name shows that
+ * name at once; its id, and a product linked by id, arrive with the answer.
+ */
+export const patchItem = (item: ListItem, input: UpdateItemInput): ListItem => {
+  const link = input.product;
+  return {
+    ...item,
+    ...(input.quantity !== undefined && {
+      quantity: input.quantity,
+      unitCode: input.unitCode ?? null,
+    }),
+    ...(input.note !== undefined && { note: input.note }),
+    ...(link &&
+      "name" in link && {
+        product: {
+          id: item.product?.id ?? "",
+          name: link.name,
+          categoryCode: link.categoryCode ?? null,
+        },
+        resolution: "manual" as const,
+      }),
+  };
+};
+
+const registerItemMutations = (client: QueryClient): void => {
+  client.setMutationDefaults([MUTATION.itemCreate], {
+    mutationFn: (input: CreateItemsInput) => trpc.items.create.mutate(input),
+    onMutate: (input: CreateItemsInput) => {
+      const me = client.getQueryData<User | null>(keys.me())?.id ?? null;
+      const added = input.items
+        .filter((item) => !findItem(client, input.listId, item.id))
+        .map((item) => optimisticItem(input.listId, item, me));
+      upsertItems(client, input.listId, added);
+      return { added: added.map((item) => item.id) };
+    },
+    onSuccess: (items: ListItem[], input: CreateItemsInput) =>
+      upsertItems(client, input.listId, items),
+    onError: (error: unknown, input: CreateItemsInput, context: unknown) => {
+      const added = (context as { added?: string[] } | undefined)?.added;
+      if (added) removeItems(client, input.listId, added);
+      report(error);
+    },
+    retry,
+    retryDelay,
+  });
+
+  client.setMutationDefaults([MUTATION.itemUpdate], {
+    mutationFn: (input: UpdateItemInput) => trpc.items.update.mutate(input),
+    onMutate: (input: UpdateItemInput) => {
+      const previous = findItem(client, input.listId, input.itemId);
+      if (previous) {
+        upsertItems(client, input.listId, [patchItem(previous, input)]);
+      }
+      return { previous };
+    },
+    onSuccess: (item: ListItem | null, input: UpdateItemInput) => {
+      // Null: the item is gone on the server, deleted meanwhile.
+      if (item) upsertItems(client, input.listId, [item]);
+      else removeItems(client, input.listId, [input.itemId]);
+    },
+    onError: (error: unknown, input: UpdateItemInput, context: unknown) => {
+      const previous = (context as { previous?: ListItem } | undefined)
+        ?.previous;
+      if (previous) upsertItems(client, input.listId, [previous]);
+      report(error);
+    },
+    retry,
+    retryDelay,
+  });
+
+  client.setMutationDefaults([MUTATION.itemDelete], {
+    mutationFn: (input: DeleteItemInput) => trpc.items.delete.mutate(input),
+    onMutate: (input: DeleteItemInput) => {
+      const previous = findItem(client, input.listId, input.itemId);
+      removeItems(client, input.listId, [input.itemId]);
+      return { previous };
+    },
+    onError: (error: unknown, input: DeleteItemInput, context: unknown) => {
+      const previous = (context as { previous?: ListItem } | undefined)
+        ?.previous;
+      if (previous) upsertItems(client, input.listId, [previous]);
+      report(error);
+    },
+    retry,
+    retryDelay,
   });
 };

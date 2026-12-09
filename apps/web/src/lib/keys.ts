@@ -10,6 +10,7 @@ export const keys = {
   lists: () => ["lists"] as const,
   list: (listId: string) => ["list", listId] as const,
   listMembers: (listId: string) => ["list", listId, "members"] as const,
+  listItems: (listId: string) => ["list", listId, "items"] as const,
 
   adminTenants: () => ["admin", "tenants"] as const,
 

@@ -6,6 +6,7 @@ import {
   REALTIME_PATH,
   SERVER_EVENT,
   serverEventSchema,
+  type DeleteItemInput,
   type DeleteListInput,
   type RemoveMemberInput,
   type ServerEvent,
@@ -13,7 +14,13 @@ import {
 } from "@pantry/shared";
 import { io, type Socket } from "socket.io-client";
 
-import { findListSummary, removeListSummary, renameList } from "./cache";
+import {
+  findListSummary,
+  removeItems,
+  removeListSummary,
+  renameList,
+  upsertItems,
+} from "./cache";
 import { keys } from "./keys";
 import { MUTATION } from "./mutations";
 
@@ -45,6 +52,27 @@ const isOwnExit = (
       return false;
     });
 
+/**
+ * An item this device is deleting: news of it from someone else must not
+ * bring it back while the delete is queued.
+ */
+const isOwnItemDelete = (
+  client: QueryClient,
+  listId: string,
+  itemId: string,
+): boolean =>
+  client
+    .getMutationCache()
+    .getAll()
+    .some((mutation) => {
+      if (mutation.options.mutationKey?.[0] !== MUTATION.itemDelete) {
+        return false;
+      }
+      if (mutation.state.status !== "pending") return false;
+      const input = mutation.state.variables as DeleteItemInput;
+      return input.listId === listId && input.itemId === itemId;
+    });
+
 const forgetList = (
   client: QueryClient,
   listId: string,
@@ -73,9 +101,13 @@ export const applyServerEvent = (
 ): RemoteNotice | null => {
   switch (event.type) {
     case "item.upserted":
+      if (!isOwnItemDelete(client, event.listId, event.item.id)) {
+        upsertItems(client, event.listId, [event.item]);
+      }
       return null;
 
     case "item.deleted":
+      removeItems(client, event.listId, [event.itemId]);
       return null;
 
     case "list.updated":

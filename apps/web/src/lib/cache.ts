@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { ListMembers, ListSummary } from "@pantry/shared";
+import {
+  Categories,
+  type ListItem,
+  type ListMembers,
+  type ListSummary,
+} from "@pantry/shared";
 
 import { keys } from "./keys";
 
@@ -80,3 +85,75 @@ export const removeListMember = (
       },
   );
 };
+
+const CATEGORY_ORDER = new Map(
+  Categories.map((category) => [category.code, category.sortOrder]),
+);
+const OTHER_ORDER = CATEGORY_ORDER.get("other") ?? 0;
+
+const categoryOrder = (item: ListItem): number =>
+  (item.product?.categoryCode &&
+    CATEGORY_ORDER.get(item.product.categoryCode)) ||
+  OTHER_ORDER;
+
+/** The name an item is shown under: its product's, else what was typed. */
+export const itemName = (item: ListItem): string =>
+  item.product?.name ?? item.rawText;
+
+/**
+ * The order of a list on screen, as the server gives it: by aisle (items
+ * without a product under "other"), then by name, then oldest first.
+ */
+export const compareItems = (a: ListItem, b: ListItem): number =>
+  categoryOrder(a) - categoryOrder(b) ||
+  itemName(a).localeCompare(itemName(b), undefined, { sensitivity: "base" }) ||
+  a.createdAt.localeCompare(b.createdAt) ||
+  (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export const sortItems = (items: readonly ListItem[]): ListItem[] =>
+  [...items].sort(compareItems);
+
+/**
+ * Only lists whose items are already cached are touched: a partial array
+ * would pass for the whole list.
+ */
+const updateItems = (
+  client: QueryClient,
+  listId: string,
+  update: (items: ListItem[]) => ListItem[],
+): void => {
+  client.setQueryData<ListItem[]>(
+    keys.listItems(listId),
+    (current) => current && update(current),
+  );
+};
+
+export const upsertItems = (
+  client: QueryClient,
+  listId: string,
+  items: readonly ListItem[],
+): void => {
+  updateItems(client, listId, (current) =>
+    sortItems(items.reduce((acc, item) => upsertById(acc, item), current)),
+  );
+};
+
+export const removeItems = (
+  client: QueryClient,
+  listId: string,
+  itemIds: readonly string[],
+): void => {
+  const gone = new Set(itemIds);
+  updateItems(client, listId, (current) =>
+    current.filter((item) => !gone.has(item.id)),
+  );
+};
+
+export const findItem = (
+  client: QueryClient,
+  listId: string,
+  itemId: string,
+): ListItem | undefined =>
+  client
+    .getQueryData<ListItem[]>(keys.listItems(listId))
+    ?.find((item) => item.id === itemId);
