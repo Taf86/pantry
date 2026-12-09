@@ -8,10 +8,12 @@ import type {
   ListMembers,
   ListSummary,
   NewItem,
+  ProductRef,
   RemoveMemberInput,
   SetMemberInput,
   UpdateItemInput,
   UpdateListInput,
+  UpdateProductInput,
   User,
 } from "@pantry/shared";
 import { parseItemText, Role } from "@pantry/shared";
@@ -20,6 +22,7 @@ import { toast } from "@/components/ui/toast";
 import {
   findItem,
   findListSummary,
+  patchProduct,
   removeItems,
   removeListMember,
   removeListSummary,
@@ -39,6 +42,7 @@ export const MUTATION = {
   itemCreate: "items.create",
   itemUpdate: "items.update",
   itemDelete: "items.delete",
+  productUpdate: "catalog.products.update",
 } as const;
 
 export type MutationName = (typeof MUTATION)[keyof typeof MUTATION];
@@ -50,6 +54,7 @@ const QUEUEABLE: ReadonlySet<string> = new Set<string>([
   MUTATION.itemCreate,
   MUTATION.itemUpdate,
   MUTATION.itemDelete,
+  MUTATION.productUpdate,
 ]);
 
 export const isQueueable = (mutationKey: unknown): boolean =>
@@ -78,6 +83,8 @@ const describeError = (error: unknown): string => {
       return i18n.t("error.notAllowed");
     case "NOT_FOUND":
       return i18n.t("error.notFound");
+    case "CONFLICT":
+      return i18n.t("error.conflict");
     default:
       return i18n.t("error.unknown");
   }
@@ -299,6 +306,32 @@ const registerItemMutations = (client: QueryClient): void => {
       const previous = (context as { previous?: ListItem } | undefined)
         ?.previous;
       if (previous) upsertItems(client, input.listId, [previous]);
+      report(error);
+    },
+    retry,
+    retryDelay,
+  });
+
+  client.setMutationDefaults([MUTATION.productUpdate], {
+    mutationFn: (input: UpdateProductInput) =>
+      trpc.catalog.products.update.mutate(input),
+    onMutate: (input: UpdateProductInput) => {
+      const previous = patchProduct(client, {
+        id: input.productId,
+        ...(input.name !== undefined && { name: input.name }),
+        ...(input.categoryCode !== undefined && {
+          categoryCode: input.categoryCode,
+        }),
+      });
+      return { previous };
+    },
+    onSuccess: (product: ProductRef) => {
+      patchProduct(client, product);
+    },
+    onError: (error: unknown, _input: UpdateProductInput, context: unknown) => {
+      const previous = (context as { previous?: ProductRef } | undefined)
+        ?.previous;
+      if (previous) patchProduct(client, previous);
       report(error);
     },
     retry,

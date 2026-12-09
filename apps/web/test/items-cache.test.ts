@@ -312,6 +312,56 @@ describe("list items", () => {
 
       expect(itemsOf(client)).toEqual([item]);
     });
+
+    it("renames and files a product in every cached list at once", async () => {
+      const OTHER = "0199a0d0-0000-7000-8000-eeeeeeeeeeee";
+      client.setQueryData<ListItem[]>(keys.listItems(OTHER), []);
+      const milk = product("latte", null);
+      const here = anItem({ product: milk });
+      const there = anItem({ listId: OTHER, product: milk });
+      const bread = anItem({ product: product("Pane", "bakery") });
+      upsertItems(client, LIST, [here, bread]);
+      upsertItems(client, OTHER, [there]);
+
+      void run(
+        client,
+        MUTATION.productUpdate,
+        {
+          mutationId: "m",
+          productId: milk.id,
+          name: "Latte",
+          categoryCode: "dairy",
+        },
+        never,
+      );
+      await Promise.resolve();
+
+      const renamed = { ...milk, name: "Latte", categoryCode: "dairy" };
+      expect(itemsOf(client)?.map((item) => item.product)).toEqual([
+        bread.product,
+        renamed,
+      ]);
+      expect(
+        client
+          .getQueryData<ListItem[]>(keys.listItems(OTHER))
+          ?.map((item) => item.product),
+      ).toEqual([renamed]);
+    });
+
+    it("restores a product whose update failed", async () => {
+      const milk = product("Latte", "dairy");
+      const item = anItem({ product: milk });
+      upsertItems(client, LIST, [item]);
+
+      await run(
+        client,
+        MUTATION.productUpdate,
+        { mutationId: "m", productId: milk.id, categoryCode: "beverages" },
+        () => Promise.reject(new Error("refused")),
+      );
+
+      expect(itemsOf(client)).toEqual([item]);
+    });
   });
 
   describe("server events", () => {

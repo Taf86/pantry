@@ -24,6 +24,7 @@ import RootLayout from "./components/layout/root-layout";
 import ListPage from "./features/lists/list-page";
 import ListMembersPage from "./features/lists/list-members-page/list-members-page";
 import AddListMemberPage from "./features/lists/add-list-member-page";
+import ListItemsPage from "./features/list-items/list-items-page";
 
 const router = createBrowserRouter([
   {
@@ -65,6 +66,8 @@ const router = createBrowserRouter([
                 path: "lists/:listId/members/add",
                 element: <AddListMemberPage />,
               },
+              { path: "list-items", element: <ListItemsPage /> },
+              { path: "list-items/:listId", element: <ListItemsPage /> },
               { path: "shopping", element: <ShoppingPage /> },
               { path: "pantries", element: <PantriesPage /> },
               {

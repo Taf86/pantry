@@ -11,7 +11,8 @@
     "unknown": "Errore sconosciuto",
     "forbidden": "Non hai i permessi per questa operazione.",
     "notAllowed": "Operazione non consentita.",
-    "notFound": "Non esiste."
+    "notFound": "Non esiste.",
+    "conflict": "Esiste già un elemento con questo nome."
   },
   "feature": {
     "sessionLoader": {
@@ -295,7 +296,8 @@
         "edit": "Modifica",
         "delete": "Elimina",
         "members": "Membri",
-        "manageMembers": "Gestisci permessi"
+        "manageMembers": "Gestisci permessi",
+        "addItems": "Aggiungi prodotti"
       },
       "column": {
         "name": "Nome",
@@ -354,6 +356,50 @@
         "leaveTitle": "Uscire da {{name}}?",
         "leaveDescription": "Non vedrai più la lista finché un gestore non ti aggiunge di nuovo.",
         "forbidden": "Solo chi gestisce la lista può aggiungere membri."
+      }
+    },
+    "listItems": {
+      "title": "Aggiungi prodotti",
+      "list": "Lista",
+      "listPlaceholder": "Scegli una lista",
+      "chooseList": "Scegli la lista a cui aggiungere i prodotti.",
+      "noWritableTitle": "Nessuna lista modificabile",
+      "noWritable": "Non hai liste a cui aggiungere prodotti. Creane una nuova.",
+      "forbiddenTitle": "Accesso negato",
+      "forbidden": "Non hai i permessi per aggiungere prodotti a questa lista.",
+      "loadFailed": "Non è stato possibile caricare i prodotti della lista.",
+      "emptyTitle": "Lista vuota",
+      "empty": "Aggiungi il primo prodotto qui sopra.",
+      "add": {
+        "label": "Cosa serve?",
+        "placeholder": "es. 2 kg mele, latte, pane",
+        "submit": "Aggiungi",
+        "hint": "Separa più prodotti con una virgola o andando a capo."
+      },
+      "status": {
+        "pending": "In riconoscimento",
+        "failed": "Prodotto non riconosciuto: modificalo per indicarne nome e categoria."
+      },
+      "action": {
+        "edit": "Modifica {{name}}",
+        "delete": "Elimina {{name}}"
+      },
+      "edit": {
+        "productHint": "Nome e categoria cambiano il prodotto in tutte le liste.",
+        "newProductHint": "Nome e categoria creano un nuovo prodotto, che verrà proposto anche in futuro.",
+        "name": "Prodotto",
+        "category": "Categoria",
+        "noCategory": "Nessuna",
+        "quantity": "Quantità",
+        "unit": "Unità",
+        "noUnit": "Nessuna",
+        "note": "Nota",
+        "notePlaceholder": "es. quello in offerta",
+        "save": "Salva",
+        "cancel": "Annulla",
+        "quantityInvalid": "Quantità non valida.",
+        "unitNeedsQuantity": "Indica una quantità per questa unità.",
+        "wholeQuantity": "Questa unità richiede una quantità intera."
       }
     },
     "sync": {

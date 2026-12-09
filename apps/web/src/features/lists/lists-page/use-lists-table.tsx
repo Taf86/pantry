@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import useRequireAuth from "@/hooks/use-require-auth";
 import { Permission, can, roleOf, type ListSummary } from "@pantry/shared";
-import { PencilIcon, UsersIcon } from "lucide-react";
+import { PencilIcon, PlusIcon, UsersIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -65,9 +65,22 @@ export default function useListsTable() {
             ? "feature.lists.action.manageMembers"
             : "feature.lists.action.members",
         );
+        const canWrite = can(list.permissions, Permission.Write);
         return (
           <div className="flex items-center justify-end gap-1">
-            {can(list.permissions, Permission.Write) && (
+            {canWrite && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("feature.lists.action.addItems")}
+                title={t("feature.lists.action.addItems")}
+                nativeButton={false}
+                render={<Link to={`/list-items/${list.id}`} />}
+              >
+                <PlusIcon />
+              </Button>
+            )}
+            {canWrite && (
               <Button
                 variant="ghost"
                 size="icon-sm"

@@ -43,6 +43,8 @@ import { trpc } from "@/lib/trpc";
 import { forgetLastUser } from "@/lib/user/last-user";
 import type { ParseKeys } from "i18next";
 import { APP_NAME, APP_VERSION } from "@/lib/app-info";
+import { useLists } from "@/features/lists/common/use-lists";
+import { listItemsPath } from "@/features/lists/common/writable-lists";
 
 type NavItem = { to: string; key: ParseKeys };
 
@@ -124,6 +126,7 @@ export default function NavBar() {
   const initial = getInitial(user);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const lists = useLists();
 
   const navItems = isAdminPage
     ? adminPageNavItems
@@ -259,7 +262,9 @@ export default function NavBar() {
                 key={id}
                 variant="ghost"
                 className="px-2 sm:px-3"
-                onClick={() => {}}
+                onClick={() => {
+                  if (id === "add") void navigate(listItemsPath(lists.data));
+                }}
               >
                 <Icon data-icon="inline-start" />
                 <span className="sr-only sm:not-sr-only">{t(key)}</span>

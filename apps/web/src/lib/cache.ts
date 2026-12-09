@@ -4,6 +4,7 @@ import {
   type ListItem,
   type ListMembers,
   type ListSummary,
+  type ProductRef,
 } from "@pantry/shared";
 
 import { keys } from "./keys";
@@ -147,6 +148,33 @@ export const removeItems = (
   updateItems(client, listId, (current) =>
     current.filter((item) => !gone.has(item.id)),
   );
+};
+
+/**
+ * Shows a product's new name or category on every cached item linked to it,
+ * in every list. Returns the product as it was, if any item showed it, so the
+ * change can be undone.
+ */
+export const patchProduct = (
+  client: QueryClient,
+  product: Pick<ProductRef, "id"> & Partial<ProductRef>,
+): ProductRef | undefined => {
+  let previous: ProductRef | undefined;
+  for (const query of client.getQueryCache().findAll({ queryKey: ["list"] })) {
+    const [, listId, kind] = query.queryKey;
+    if (kind !== "items" || typeof listId !== "string") continue;
+    updateItems(client, listId, (current) => {
+      let touched = false;
+      const next = current.map((item) => {
+        if (item.product?.id !== product.id) return item;
+        previous ??= item.product;
+        touched = true;
+        return { ...item, product: { ...item.product, ...product } };
+      });
+      return touched ? sortItems(next) : current;
+    });
+  }
+  return previous;
 };
 
 export const findItem = (

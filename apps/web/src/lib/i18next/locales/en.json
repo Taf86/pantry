@@ -11,7 +11,8 @@
     "unknown": "Unknown error",
     "forbidden": "You are not allowed to do this.",
     "notAllowed": "Operation not allowed.",
-    "notFound": "It no longer exists."
+    "notFound": "It no longer exists.",
+    "conflict": "Something with this name already exists."
   },
   "feature": {
     "dataTable": {
@@ -295,7 +296,8 @@
         "edit": "Edit",
         "delete": "Delete",
         "members": "Members",
-        "manageMembers": "Manage permissions"
+        "manageMembers": "Manage permissions",
+        "addItems": "Add items"
       },
       "column": {
         "name": "Name",
@@ -354,6 +356,50 @@
         "leaveTitle": "Leave {{name}}?",
         "leaveDescription": "You will no longer see the list until a manager adds you again.",
         "forbidden": "Only those who manage the list can add members."
+      }
+    },
+    "listItems": {
+      "title": "Add items",
+      "list": "List",
+      "listPlaceholder": "Choose a list",
+      "chooseList": "Choose the list to add items to.",
+      "noWritableTitle": "No editable lists",
+      "noWritable": "You have no lists you can add items to. Create a new one.",
+      "forbiddenTitle": "Access denied",
+      "forbidden": "You are not allowed to add items to this list.",
+      "loadFailed": "The items of this list could not be loaded.",
+      "emptyTitle": "Empty list",
+      "empty": "Add the first item above.",
+      "add": {
+        "label": "What do you need?",
+        "placeholder": "e.g. 2 kg apples, milk, bread",
+        "submit": "Add",
+        "hint": "Separate several items with a comma or a new line."
+      },
+      "status": {
+        "pending": "Being recognised",
+        "failed": "Item not recognised: edit it to set its name and category."
+      },
+      "action": {
+        "edit": "Edit {{name}}",
+        "delete": "Delete {{name}}"
+      },
+      "edit": {
+        "productHint": "Name and category change the product in every list.",
+        "newProductHint": "Name and category create a new product, which will be suggested from now on.",
+        "name": "Product",
+        "category": "Category",
+        "noCategory": "None",
+        "quantity": "Quantity",
+        "unit": "Unit",
+        "noUnit": "None",
+        "note": "Note",
+        "notePlaceholder": "e.g. the one on offer",
+        "save": "Save",
+        "cancel": "Cancel",
+        "quantityInvalid": "Invalid quantity.",
+        "unitNeedsQuantity": "Enter a quantity for this unit.",
+        "wholeQuantity": "This unit takes whole quantities only."
       }
     },
     "sync": {
