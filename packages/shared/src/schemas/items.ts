@@ -86,7 +86,7 @@ export const listItemSchema = z.object({
   unitCode: unitCodeSchema.nullable(),
   note: z.string().nullable(),
   resolution: itemResolutionSchema,
-  createdBy: userIdSchema,
+  createdBy: userIdSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -99,7 +99,8 @@ export type ListItem = {
   unitCode: UnitCode | null;
   note: string | null;
   resolution: ItemResolution;
-  createdBy: string;
+  /** Null once its creator is deleted. */
+  createdBy: string | null;
   createdAt: string;
   updatedAt: string;
 };

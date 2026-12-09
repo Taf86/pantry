@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { API_CACHE_NAME } from "./src/lib/pwa.js";
 
-const API_TARGET = process.env["VITE_API_TARGET"] ?? "http://localhost:3000";
+const API_TARGET = process.env["VITE_API_TARGET"] ?? "http://localhost:3002";
 
 const { version: APP_VERSION } = JSON.parse(
   readFileSync(path.resolve(import.meta.dirname, "package.json"), "utf-8"),
