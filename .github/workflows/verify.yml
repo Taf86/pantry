@@ -16,7 +16,7 @@ jobs:
           POSTGRES_USER: pantry
           POSTGRES_DB: pantry
           POSTGRES_PASSWORD: pantry
-        ports: ["5432:5432"]
+        ports: ["5433:5432"]
         options: >-
           --health-cmd "pg_isready -U pantry -d pantry"
           --health-interval 10s

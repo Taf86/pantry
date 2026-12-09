@@ -30,7 +30,7 @@ export interface Harness {
 
 const TEST_DB = {
   POSTGRES_HOST: "localhost",
-  POSTGRES_PORT: "5432",
+  POSTGRES_PORT: "5433",
   POSTGRES_USER: "pantry",
   POSTGRES_PASSWORD: "pantry",
   POSTGRES_DB: "pantry_test",
