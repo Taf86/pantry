@@ -10,4 +10,5 @@ export * from "./constants.js";
 export * from "./date.js";
 export * from "./events.js";
 export * from "./ids.js";
+export * from "./item-text.js";
 export * from "./permissions.js";
