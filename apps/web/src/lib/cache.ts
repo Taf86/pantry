@@ -1,6 +1,8 @@
 import type { QueryClient } from "@tanstack/react-query";
 import {
   Categories,
+  type CatalogProduct,
+  type CatalogSync,
   type ListItem,
   type ListMembers,
   type ListSummary,
@@ -185,3 +187,32 @@ export const findItem = (
   client
     .getQueryData<ListItem[]>(keys.listItems(listId))
     ?.find((item) => item.id === itemId);
+
+/**
+ * Applies a sync to the catalog kept so far. Rows are keyed (products by id,
+ * aliases by text), so one read twice by the overlapping sync just replaces
+ * itself.
+ */
+export const mergeCatalog = (
+  current: CatalogSync | undefined,
+  next: CatalogSync,
+): CatalogSync => {
+  if (!current) return next;
+  const products = new Map(current.products.map((p) => [p.id, p]));
+  for (const product of next.products) products.set(product.id, product);
+  const aliases = new Map(current.aliases.map((a) => [a.normalizedText, a]));
+  for (const alias of next.aliases) aliases.set(alias.normalizedText, alias);
+  return {
+    products: [...products.values()],
+    aliases: [...aliases.values()],
+    cursor: next.cursor ?? current.cursor,
+  };
+};
+
+export const findCatalogProduct = (
+  client: QueryClient,
+  productId: string,
+): CatalogProduct | undefined =>
+  client
+    .getQueryData<CatalogSync>(keys.catalog())
+    ?.products.find((product) => product.id === productId);

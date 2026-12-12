@@ -376,6 +376,11 @@
         "submit": "Aggiungi",
         "hint": "Separa più prodotti con una virgola o andando a capo."
       },
+      "suggestions": {
+        "label": "Prodotti suggeriti",
+        "inList": "Già in lista",
+        "inListWith": "Già in lista · {{measure}}"
+      },
       "status": {
         "pending": "In riconoscimento",
         "failed": "Prodotto non riconosciuto: modificalo per indicarne nome e categoria."

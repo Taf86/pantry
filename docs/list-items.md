@@ -497,8 +497,12 @@ sempre ricavato dalla sessione utente, mai opzionale.
 - `session.started { listId, session }`,
   `session.ended { listId, sessionId, reason, endedBy }` (già abbozzati in
   `events.ts`).
-- **Nuovo** `product.upserted { productId }` su una **stanza di tenant**
-  (`tenant:<id>`, da aggiungere), per tenere allineato il catalogo locale.
+- `product.upserted { tenantId, productIds }` sulla **stanza di tenant**
+  (`tenant:<id>`, in cui ogni socket entra alla connessione): uno per
+  mutazione, con i prodotti rinominati, usati o raggiunti da un nuovo alias.
+  Il client risponde con un `catalog.products.sync` incrementale; il sync
+  rilegge un minuto prima del cursore, per non perdere righe di transazioni
+  confermate dopo.
 
 ## 9. Permessi
 

@@ -10,11 +10,14 @@ import {
   joinPayloadSchema,
   listRoom,
   sessionRoom,
+  tenantRoom,
   userRoom,
 } from "@pantry/shared";
+import { eq } from "drizzle-orm";
 import { Server, type Socket } from "socket.io";
 
 import type { AppServices } from "../context.js";
+import { users } from "../db/schema/users.js";
 import { getListMembership } from "../services/lists/membership.js";
 import { resolveSession } from "../trpc/context.js";
 import type { EventBus } from "./events.js";
@@ -22,6 +25,8 @@ import { roomsOf } from "./routing.js";
 
 interface SocketData {
   userId: string;
+  /** The catalog of this tenant is what the socket hears about. */
+  tenantId: string;
   sessionId: string;
   expiresAt: Date;
   cookie: string;
@@ -56,13 +61,23 @@ export const createRealtime = (
     }
 
     void resolveSession(services, new Headers({ cookie }), { refresh: false })
-      .then((session) => {
+      .then(async (session) => {
         if (!session || session.user.status !== "active") {
+          next(new Error("unauthorized"));
+          return;
+        }
+        const [user] = await services.db
+          .select({ tenantId: users.tenantId })
+          .from(users)
+          .where(eq(users.id, session.user.id))
+          .limit(1);
+        if (!user) {
           next(new Error("unauthorized"));
           return;
         }
         const data: SocketData = {
           userId: session.user.id,
+          tenantId: user.tenantId,
           sessionId: session.sessionId,
           expiresAt: session.expiresAt,
           cookie,
@@ -136,6 +151,7 @@ export const createRealtime = (
     void socket.join([
       userRoom(userIdOf(socket)),
       sessionRoom(dataOf(socket).sessionId),
+      tenantRoom(dataOf(socket).tenantId),
     ]);
     watchExpiry(socket);
 

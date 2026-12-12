@@ -20,6 +20,7 @@ import { parseItemText, Role } from "@pantry/shared";
 import i18n from "i18next";
 import { toast } from "@/components/ui/toast";
 import {
+  findCatalogProduct,
   findItem,
   findListSummary,
   patchProduct,
@@ -215,14 +216,15 @@ export const registerMutationDefaults = (client: QueryClient): void => {
 
 /**
  * What an item looks like until the server answers: its text as typed, the
- * measure the shared parser finds in it unless the client chose one, and no
- * product yet.
+ * measure the shared parser finds in it unless the client chose one, and the
+ * product of the picked suggestion, if any and known here, else none yet.
  */
 export const optimisticItem = (
   listId: string,
   item: NewItem,
   createdBy: string | null,
   now = new Date().toISOString(),
+  picked?: ProductRef,
 ): ListItem => {
   const parsed =
     item.quantity === undefined ? parseItemText(item.rawText) : undefined;
@@ -230,11 +232,11 @@ export const optimisticItem = (
     id: item.id,
     listId,
     rawText: item.rawText.trim(),
-    product: null,
+    product: picked ?? null,
     quantity: parsed ? (parsed.quantity ?? null) : (item.quantity ?? null),
     unitCode: parsed ? (parsed.unitCode ?? null) : (item.unitCode ?? null),
     note: item.note ?? null,
-    resolution: "pending",
+    resolution: picked ? "resolved" : "pending",
     createdBy,
     createdAt: now,
     updatedAt: now,
@@ -266,6 +268,20 @@ export const patchItem = (item: ListItem, input: UpdateItemInput): ListItem => {
   };
 };
 
+const pickedProduct = (
+  client: QueryClient,
+  productId: string | undefined,
+): ProductRef | undefined => {
+  const product = productId ? findCatalogProduct(client, productId) : undefined;
+  return (
+    product && {
+      id: product.id,
+      name: product.name,
+      categoryCode: product.categoryCode,
+    }
+  );
+};
+
 const registerItemMutations = (client: QueryClient): void => {
   client.setMutationDefaults([MUTATION.itemCreate], {
     mutationFn: (input: CreateItemsInput) => trpc.items.create.mutate(input),
@@ -273,7 +289,15 @@ const registerItemMutations = (client: QueryClient): void => {
       const me = client.getQueryData<User | null>(keys.me())?.id ?? null;
       const added = input.items
         .filter((item) => !findItem(client, input.listId, item.id))
-        .map((item) => optimisticItem(input.listId, item, me));
+        .map((item) =>
+          optimisticItem(
+            input.listId,
+            item,
+            me,
+            undefined,
+            pickedProduct(client, item.productId),
+          ),
+        );
       upsertItems(client, input.listId, added);
       return { added: added.map((item) => item.id) };
     },

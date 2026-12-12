@@ -1,4 +1,4 @@
-import { JOIN_EVENT, Role, listRoom } from "@pantry/shared";
+import { JOIN_EVENT, Role, listRoom, type ServerEvent } from "@pantry/shared";
 import {
   afterAll,
   afterEach,
@@ -116,6 +116,23 @@ describe("the realtime bus", () => {
       await settle();
 
       expect(received).toEqual([anEvent(listId)]);
+    });
+
+    it("delivers catalog changes to every socket of the tenant", async () => {
+      const marcoSocket = collect(await rt.open(marco));
+      const annaSocket = collect(await rt.open(anna));
+      const event: ServerEvent = {
+        type: "product.upserted",
+        tenantId: MAIN_TENANT_ID,
+        productIds: [crypto.randomUUID()],
+      };
+
+      rt.realtime.bus.publish(event);
+      rt.realtime.bus.publish({ ...event, tenantId: "another-tenant" });
+      await settle();
+
+      expect(marcoSocket).toEqual([event]);
+      expect(annaSocket).toEqual([event]);
     });
 
     it("refuses a socket that joins a list it cannot read", async () => {

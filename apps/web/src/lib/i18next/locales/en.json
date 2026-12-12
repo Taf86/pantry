@@ -376,6 +376,11 @@
         "submit": "Add",
         "hint": "Separate several items with a comma or a new line."
       },
+      "suggestions": {
+        "label": "Suggested products",
+        "inList": "Already on the list",
+        "inListWith": "Already on the list · {{measure}}"
+      },
       "status": {
         "pending": "Being recognised",
         "failed": "Item not recognised: edit it to set its name and category."

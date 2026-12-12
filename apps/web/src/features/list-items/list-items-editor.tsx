@@ -41,7 +41,7 @@ export default function ListItemsEditor({ listId }: { listId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <AddItemsForm listId={listId} />
+      <AddItemsForm listId={listId} onEditItem={setEditingId} />
 
       {items.isPending ? (
         <Loader />

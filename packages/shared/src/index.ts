@@ -14,3 +14,4 @@ export * from "./events.js";
 export * from "./ids.js";
 export * from "./item-text.js";
 export * from "./permissions.js";
+export * from "./suggest.js";

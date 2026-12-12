@@ -1,6 +1,10 @@
 import * as z from "zod";
 
-import { categoryCodeSchema, type CategoryCode } from "../catalog.js";
+import {
+  categoryCodeSchema,
+  type CategoryCode,
+  type UnitCode,
+} from "../catalog.js";
 import { entityIdSchema, mutationSchema, nameSchema } from "./common.js";
 
 /** Where a product was first created from. */
@@ -40,3 +44,40 @@ export const updateProductInputSchema = mutationSchema
     },
   );
 export type UpdateProductInput = z.infer<typeof updateProductInputSchema>;
+
+/** A product of the tenant's catalog, as the client keeps it to suggest. */
+export type CatalogProduct = {
+  id: string;
+  name: string;
+  normalizedName: string;
+  categoryCode: CategoryCode | null;
+  lastQuantity: number | null;
+  lastUnitCode: UnitCode | null;
+  useCount: number;
+  lastUsedAt: string | null;
+  updatedAt: string;
+};
+
+/** A text, without quantity and unit, that leads to a product. */
+export type CatalogAlias = {
+  normalizedText: string;
+  productId: string;
+  updatedAt: string;
+};
+
+/**
+ * Without `since`, the whole catalog; with it, what changed from then on. The
+ * catalog only grows or changes: a product leaves it only with its tenant, and
+ * an alias only with its product, so there is nothing to delete.
+ */
+export const syncCatalogInputSchema = z.object({
+  since: z.iso.datetime({ offset: true }).optional(),
+});
+export type SyncCatalogInput = z.infer<typeof syncCatalogInputSchema>;
+
+export type CatalogSync = {
+  products: CatalogProduct[];
+  aliases: CatalogAlias[];
+  /** To send as `since` next time; null while the catalog is empty. */
+  cursor: string | null;
+};

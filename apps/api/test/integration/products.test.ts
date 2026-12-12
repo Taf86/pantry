@@ -3,13 +3,18 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { listMembers } from "../../src/db/schema/list-members.js";
+import { productAliases } from "../../src/db/schema/product-aliases.js";
 import { products } from "../../src/db/schema/products.js";
 import { tenants } from "../../src/db/schema/tenants.js";
 import {
   createRecordingEventBus,
   type RecordingEventBus,
 } from "../../src/realtime/events.js";
-import { updateProduct } from "../../src/services/catalog/products.service.js";
+import {
+  SYNC_OVERLAP_MS,
+  syncCatalog,
+  updateProduct,
+} from "../../src/services/catalog/products.service.js";
 import { createItems } from "../../src/services/items/items.service.js";
 import { createList } from "../../src/services/lists/lists.service.js";
 import {
@@ -122,7 +127,9 @@ describe("catalog products", () => {
         [other, "Latte intero"],
       ]),
     );
-    expect(events.events).toHaveLength(2);
+    expect(
+      events.events.filter((e) => e.type === "item.upserted"),
+    ).toHaveLength(2);
   });
 
   it("files a product under another category", async () => {
@@ -216,5 +223,150 @@ describe("catalog products", () => {
       name: "Latte intero",
     });
     expect(events.events).toEqual([]);
+  });
+
+  it("tells the tenant the product changed", async () => {
+    const milk = await makeProduct("Latte");
+    events.reset();
+
+    await updateProduct(deps(), owner, {
+      ...mutation(),
+      productId: milk,
+      categoryCode: "dairy",
+    });
+
+    expect(events.events).toContainEqual({
+      type: "product.upserted",
+      tenantId: MAIN_TENANT_ID,
+      productIds: [milk],
+    });
+  });
+
+  it("tells the tenant once about the products an item create used", async () => {
+    const milk = await makeProduct("Latte");
+    events.reset();
+
+    await createItems(deps(), owner, {
+      ...mutation(),
+      listId,
+      items: [
+        { id: crypto.randomUUID(), rawText: "latte" },
+        { id: crypto.randomUUID(), rawText: "2 l latte" },
+        { id: crypto.randomUUID(), rawText: "zucchero" },
+      ],
+    });
+
+    expect(events.events.filter((e) => e.type === "product.upserted")).toEqual([
+      {
+        type: "product.upserted",
+        tenantId: MAIN_TENANT_ID,
+        productIds: [milk],
+      },
+    ]);
+  });
+
+  describe("sync", () => {
+    const at = (iso: string) => new Date(iso);
+
+    const touch = async (id: string, updatedAt: string) => {
+      await harness.db
+        .update(products)
+        .set({ updatedAt: at(updatedAt) })
+        .where(eq(products.id, id));
+    };
+
+    it("sends the whole catalog of the tenant, with its aliases", async () => {
+      const milk = await makeProduct("Latte");
+      await makeProduct("Pane", OTHER_TENANT_ID);
+      await harness.db.insert(productAliases).values({
+        tenantId: MAIN_TENANT_ID,
+        normalizedText: "latte ps",
+        productId: milk,
+        source: "user_correction",
+      });
+
+      const sync = await syncCatalog(deps(), owner, {});
+
+      expect(sync.products).toEqual([
+        expect.objectContaining({
+          id: milk,
+          name: "Latte",
+          normalizedName: "latte",
+          categoryCode: "other",
+          useCount: 0,
+          lastQuantity: null,
+          lastUnitCode: null,
+          lastUsedAt: null,
+        }),
+      ]);
+      expect(sync.aliases).toEqual([
+        expect.objectContaining({
+          normalizedText: "latte ps",
+          productId: milk,
+        }),
+      ]);
+      expect(sync.cursor).not.toBeNull();
+    });
+
+    it("answers an empty catalog with no cursor", async () => {
+      expect(await syncCatalog(deps(), owner, {})).toEqual({
+        products: [],
+        aliases: [],
+        cursor: null,
+      });
+    });
+
+    it("sends what changed since the cursor, reading a little back", async () => {
+      const old = await makeProduct("Pane");
+      const recent = await makeProduct("Latte");
+      const fresh = await makeProduct("Uova");
+      await touch(old, "2026-12-01T10:00:00.000Z");
+      await touch(recent, "2026-12-01T11:59:30.000Z");
+      await touch(fresh, "2026-12-01T12:00:05.000Z");
+
+      const sync = await syncCatalog(deps(), owner, {
+        since: "2026-12-01T12:00:00.000Z",
+      });
+
+      expect(SYNC_OVERLAP_MS).toBeGreaterThan(30_000);
+      expect(sync.products.map((p) => p.id)).toEqual([recent, fresh]);
+      expect(sync.cursor).toBe("2026-12-01T12:00:05.000Z");
+    });
+
+    it("keeps the cursor when nothing changed", async () => {
+      const bread = await makeProduct("Pane");
+      await touch(bread, "2026-12-01T10:00:00.000Z");
+
+      expect(
+        await syncCatalog(deps(), owner, { since: "2026-12-02T00:00:00.000Z" }),
+      ).toEqual({
+        products: [],
+        aliases: [],
+        cursor: "2026-12-02T00:00:00.000Z",
+      });
+    });
+
+    it("sends the use of a product once an item counts it", async () => {
+      const milk = await makeProduct("Latte");
+      await touch(milk, "2026-12-01T10:00:00.000Z");
+      const { cursor } = await syncCatalog(deps(), owner, {
+        since: "2026-12-01T10:00:00.000Z",
+      });
+
+      await addItem(listId, "2 l latte");
+
+      const sync = await syncCatalog(deps(), owner, { since: cursor! });
+      expect(sync.products).toEqual([
+        expect.objectContaining({
+          id: milk,
+          useCount: 1,
+          lastQuantity: 2,
+          lastUnitCode: "l",
+        }),
+      ]);
+      expect(sync.aliases).toEqual([
+        expect.objectContaining({ normalizedText: "latte", productId: milk }),
+      ]);
+    });
   });
 });

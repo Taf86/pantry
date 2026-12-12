@@ -507,6 +507,11 @@ describe("list items", () => {
       });
       expect(events.events).toEqual([
         { type: "item.upserted", listId, item: updated },
+        {
+          type: "product.upserted",
+          tenantId: MAIN_TENANT_ID,
+          productIds: [milk],
+        },
       ]);
     });
 

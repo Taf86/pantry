@@ -95,6 +95,11 @@ const invalidateListMembers = (client: QueryClient, listId: string): void => {
   void client.invalidateQueries({ queryKey: keys.listMembers(listId) });
 };
 
+/** The catalog query fetches only what changed since its last sync. */
+const invalidateCatalog = (client: QueryClient): void => {
+  void client.invalidateQueries({ queryKey: keys.catalog(), exact: true });
+};
+
 export const applyServerEvent = (
   client: QueryClient,
   event: ServerEvent,
@@ -129,6 +134,10 @@ export const applyServerEvent = (
       return null;
     }
 
+    case "product.upserted":
+      invalidateCatalog(client);
+      return null;
+
     case "session.started":
       return null;
 
@@ -139,6 +148,7 @@ export const applyServerEvent = (
 
 export const resyncAfterReconnect = (client: QueryClient): void => {
   invalidateLists(client);
+  invalidateCatalog(client);
   void client.invalidateQueries({ queryKey: ["list"] });
 };
 

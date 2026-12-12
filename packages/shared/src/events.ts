@@ -34,6 +34,15 @@ export const serverEventSchema = z.discriminatedUnion("type", [
     userId: userIdSchema,
     permissions: permissionsSchema.nullable(),
   }),
+  /**
+   * Products of the tenant changed: renamed, filed, used, or reached by a new
+   * alias. Clients fetch the catalog changes since their last sync.
+   */
+  z.object({
+    type: z.literal("product.upserted"),
+    tenantId: z.string().min(1),
+    productIds: z.array(entityIdSchema).min(1),
+  }),
   z.object({
     type: z.literal("session.started"),
     listId: entityIdSchema,

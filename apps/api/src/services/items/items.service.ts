@@ -53,8 +53,8 @@ export const createItems = async (
 ): Promise<ListItem[]> => {
   const ids = input.items.map((item) => item.id);
 
-  const created = await deps.db.transaction(async (tx) => {
-    if (!(await claimMutation(tx, input.mutationId, userId))) return [];
+  const outcome = await deps.db.transaction(async (tx) => {
+    if (!(await claimMutation(tx, input.mutationId, userId))) return null;
 
     const { tenantId } = await lockList(tx, input.listId);
     await requireListPermission(
@@ -65,12 +65,20 @@ export const createItems = async (
     );
 
     const inserted: string[] = [];
+    const used = new Set<string>();
     for (const item of input.items) {
-      if (await insertItem(tx, tenantId, input.listId, userId, item)) {
-        inserted.push(item.id);
-      }
+      const productId = await insertItem(
+        tx,
+        tenantId,
+        input.listId,
+        userId,
+        item,
+      );
+      if (productId === false) continue;
+      inserted.push(item.id);
+      if (productId) used.add(productId);
     }
-    return inserted;
+    return { created: inserted, tenantId, productIds: [...used] };
   });
 
   const items = await readItems(
@@ -79,10 +87,13 @@ export const createItems = async (
     input.listId,
     inArray(listItems.id, ids),
   );
-  publishUpserted(
-    deps,
-    items.filter((item) => created.includes(item.id)),
-  );
+  if (outcome) {
+    publishUpserted(
+      deps,
+      items.filter((item) => outcome.created.includes(item.id)),
+    );
+    publishProducts(deps, outcome.tenantId, outcome.productIds);
+  }
   return items;
 };
 
@@ -100,7 +111,7 @@ export const updateItem = async (
   input: UpdateItemInput,
 ): Promise<ListItem | null> => {
   const updated = await deps.db.transaction(async (tx) => {
-    if (!(await claimMutation(tx, input.mutationId, userId))) return false;
+    if (!(await claimMutation(tx, input.mutationId, userId))) return null;
 
     const { tenantId } = await lockList(tx, input.listId);
     await requireListPermission(
@@ -119,7 +130,7 @@ export const updateItem = async (
       .from(listItems)
       .where(where)
       .limit(1);
-    if (!current) return false;
+    if (!current) return null;
 
     const linkedId = input.product
       ? await productOfLink(tx, tenantId, userId, input.product)
@@ -142,7 +153,7 @@ export const updateItem = async (
         quantity: listItems.quantity,
         unitCode: listItems.unitCode,
       });
-    if (!row) return false;
+    if (!row) return null;
 
     const measure = {
       quantity: row.quantity,
@@ -151,10 +162,13 @@ export const updateItem = async (
     if (linkedId) {
       await learnAlias(tx, tenantId, current.rawText, linkedId);
       await recordUse(tx, tenantId, linkedId, measure);
-    } else if (row.productId && input.quantity != null) {
-      await recordMeasure(tx, tenantId, row.productId, measure);
+      return { tenantId, productIds: [linkedId] };
     }
-    return true;
+    if (row.productId && input.quantity != null) {
+      await recordMeasure(tx, tenantId, row.productId, measure);
+      return { tenantId, productIds: [row.productId] };
+    }
+    return { tenantId, productIds: [] };
   });
 
   const [item] = await readItems(
@@ -164,6 +178,7 @@ export const updateItem = async (
     eq(listItems.id, input.itemId),
   );
   if (updated && item) publishUpserted(deps, [item]);
+  if (updated) publishProducts(deps, updated.tenantId, updated.productIds);
   return item ?? null;
 };
 
@@ -203,8 +218,9 @@ export const deleteItem = async (
 };
 
 /**
- * Inserts one item; false when the id is already an item of this list (sent
- * twice in the same batch, or by a replay under another mutation id).
+ * Inserts one item and returns the product it got, if any; false when the id
+ * is already an item of this list (sent twice in the same batch, or by a
+ * replay under another mutation id).
  */
 const insertItem = async (
   tx: Executor,
@@ -212,7 +228,7 @@ const insertItem = async (
   listId: string,
   userId: string,
   item: NewItem,
-): Promise<boolean> => {
+): Promise<string | null | false> => {
   const measure = measureOf(item);
   const { productId, resolution } = await productOf(tx, tenantId, item);
 
@@ -246,7 +262,7 @@ const insertItem = async (
   if (productId) {
     await recordUse(tx, tenantId, productId, measure);
   }
-  return true;
+  return productId;
 };
 
 type Measure = { quantity: number | null; unitCode: UnitCode | null };
@@ -412,6 +428,23 @@ export const publishItemsOfProduct = async (
     deps,
     await selectItems(deps.db, eq(listItems.productId, productId)),
   );
+};
+
+/**
+ * Tells the tenant's devices that these products changed, so that their
+ * catalog, and the suggestions from it, catch up.
+ */
+export const publishProducts = (
+  deps: ItemDeps,
+  tenantId: string,
+  productIds: readonly string[],
+): void => {
+  if (productIds.length === 0) return;
+  deps.events.publish({
+    type: "product.upserted",
+    tenantId,
+    productIds: [...productIds],
+  });
 };
 
 const publishUpserted = (deps: ItemDeps, items: ListItem[]): void => {

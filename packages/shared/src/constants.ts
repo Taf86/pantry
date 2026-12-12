@@ -128,6 +128,7 @@ export const listRoom = (listId: string): string => `list:${listId}`;
 export const userRoom = (userId: string): string => `user:${userId}`;
 export const sessionRoom = (sessionId: string): string =>
   `session:${sessionId}`;
+export const tenantRoom = (tenantId: string): string => `tenant:${tenantId}`;
 export const pantryRoom = (pantryId: string): string => `pantry:${pantryId}`;
 
 export const MAX_LISTS_PER_USER = 50;
