@@ -10,16 +10,18 @@ import type { ListSummary } from "@pantry/shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-const SELECT_ID = "list-items-list";
-
 export default function ListSelect({
   lists,
   value,
   onChange,
+  label,
+  id = "list-items-list",
 }: {
   lists: readonly ListSummary[];
   value: string;
   onChange: (listId: string) => void;
+  label?: string;
+  id?: string;
 }) {
   const { t } = useTranslation();
   const items = useMemo(
@@ -29,7 +31,9 @@ export default function ListSelect({
 
   return (
     <Field className="max-w-md">
-      <FieldLabel htmlFor={SELECT_ID}>{t("feature.listItems.list")}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {label ?? t("feature.listItems.list")}
+      </FieldLabel>
       <Select
         items={items}
         value={value === "" ? null : value}
@@ -37,7 +41,7 @@ export default function ListSelect({
           if (typeof next === "string" && next !== value) onChange(next);
         }}
       >
-        <SelectTrigger id={SELECT_ID} className="w-full">
+        <SelectTrigger id={id} className="w-full">
           <SelectValue placeholder={t("feature.listItems.listPlaceholder")} />
         </SelectTrigger>
         <SelectContent>

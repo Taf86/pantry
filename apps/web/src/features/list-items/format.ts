@@ -1,4 +1,9 @@
-import type { UnitCode } from "@pantry/shared";
+import {
+  FALLBACK_CATEGORY,
+  type CategoryCode,
+  type ListItem,
+  type UnitCode,
+} from "@pantry/shared";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -38,3 +43,19 @@ export const quantityText = (
         maximumFractionDigits: MAX_FRACTION_DIGITS,
         useGrouping: false,
       });
+
+export type CategoryGroup = { code: CategoryCode; items: ListItem[] };
+
+/** Items come sorted by aisle, so a group ends where the category changes. */
+export const groupByCategory = (
+  items: readonly ListItem[],
+): CategoryGroup[] => {
+  const groups: CategoryGroup[] = [];
+  for (const item of items) {
+    const code = item.product?.categoryCode ?? FALLBACK_CATEGORY;
+    const last = groups.at(-1);
+    if (last?.code === code) last.items.push(item);
+    else groups.push({ code, items: [item] });
+  }
+  return groups;
+};

@@ -12,6 +12,7 @@ const aList = (id: string, permissions: number): ListSummary => ({
   createdBy: "me",
   createdByDisplayName: "Me",
   permissions,
+  activeSession: null,
 });
 
 describe("writable lists", () => {

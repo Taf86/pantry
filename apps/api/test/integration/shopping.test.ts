@@ -26,6 +26,7 @@ import {
 import {
   createList,
   deleteList,
+  getLists,
   removeMember,
   setMember,
 } from "../../src/services/lists/lists.service.js";
@@ -636,6 +637,31 @@ describe("shopping sessions", () => {
       await expect(activeSession(deps(), stranger, listId)).rejects.toThrow(
         /forbidden/i,
       );
+    });
+
+    it("names the shopper on each list summary", async () => {
+      const viewer = await member(Role.Viewer);
+      const other = await newList();
+      await member(Role.Viewer, other, viewer);
+
+      const { session } = await claimOne(shopper);
+
+      const seen = await getLists(deps(), viewer);
+      expect(
+        seen.map((list) => [list.id, list.activeSession?.id ?? null]),
+      ).toEqual(
+        expect.arrayContaining([
+          [listId, session.id],
+          [other, null],
+        ]),
+      );
+
+      await endSession(deps(), shopper, {
+        ...mutation(),
+        sessionId: session.id,
+      });
+      const after = await getLists(deps(), viewer);
+      expect(after.every((list) => list.activeSession === null)).toBe(true);
     });
 
     it("lists the caller's open sessions and those asked about", async () => {

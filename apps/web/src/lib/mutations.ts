@@ -1,9 +1,14 @@
 import { onlineManager, type QueryClient } from "@tanstack/react-query";
 import type {
+  CheckItemInput,
+  ClaimInput,
+  ClaimResult,
   CreateItemsInput,
   CreateListInput,
   DeleteItemInput,
   DeleteListInput,
+  EndSessionInput,
+  InterruptSessionInput,
   ListItem,
   ListMembers,
   ListSummary,
@@ -11,6 +16,7 @@ import type {
   ProductRef,
   RemoveMemberInput,
   SetMemberInput,
+  ShoppingSession,
   UpdateItemInput,
   UpdateListInput,
   UpdateProductInput,
@@ -30,8 +36,16 @@ import {
   renameList,
   upsertItems,
   upsertListSummary,
+  sortItems,
 } from "./cache";
 import { keys } from "./keys";
+import {
+  adoptOwnSessions,
+  clearActiveSession,
+  dropCheckedItems,
+  dropOwnSessions,
+  meId,
+} from "./shopping-cache";
 import { isApiError, isRetriable, trpc } from "./trpc";
 
 export const MUTATION = {
@@ -44,6 +58,11 @@ export const MUTATION = {
   itemUpdate: "items.update",
   itemDelete: "items.delete",
   productUpdate: "catalog.products.update",
+  itemCheck: "items.check",
+  itemUncheck: "items.uncheck",
+  shoppingClaim: "shopping.claim",
+  shoppingEnd: "shopping.end",
+  shoppingInterrupt: "shopping.interrupt",
 } as const;
 
 export type MutationName = (typeof MUTATION)[keyof typeof MUTATION];
@@ -56,6 +75,9 @@ const QUEUEABLE: ReadonlySet<string> = new Set<string>([
   MUTATION.itemUpdate,
   MUTATION.itemDelete,
   MUTATION.productUpdate,
+  MUTATION.itemCheck,
+  MUTATION.itemUncheck,
+  MUTATION.shoppingEnd,
 ]);
 
 export const isQueueable = (mutationKey: unknown): boolean =>
@@ -115,6 +137,7 @@ export const registerMutationDefaults = (client: QueryClient): void => {
         createdBy: me?.id ?? "",
         createdByDisplayName: me?.displayName ?? "",
         permissions: Role.Owner,
+        activeSession: null,
       });
     },
     onSuccess: (created: ListSummary) => upsertListSummary(client, created),
@@ -171,6 +194,7 @@ export const registerMutationDefaults = (client: QueryClient): void => {
   });
 
   registerItemMutations(client);
+  registerShoppingMutations(client);
 
   const onlineOnly = { networkMode: "always" as const, retry: false };
   const requireOnline = (): void => {
@@ -380,4 +404,160 @@ const registerItemMutations = (client: QueryClient): void => {
     retry,
     retryDelay,
   });
+};
+
+/** Puts the item in the cart, or takes it out, as the server will. */
+export const checkedItem = (
+  item: ListItem,
+  checked: boolean,
+  by: string | null,
+  now = new Date().toISOString(),
+): ListItem =>
+  checked
+    ? {
+        ...item,
+        checkedAt: item.checkedAt ?? now,
+        checkedBy: item.checkedBy ?? by,
+      }
+    : { ...item, checkedAt: null, checkedBy: null };
+
+/** Lists whose shopping sessions are open on the server: the claim's. */
+export const claimedSessions = (results: readonly ClaimResult[]) =>
+  results.filter(
+    (result): result is Extract<ClaimResult, { items: ListItem[] }> =>
+      result.status !== "held",
+  );
+
+const registerShoppingMutations = (client: QueryClient): void => {
+  const onlineOnly = { networkMode: "always" as const, retry: false };
+
+  // Online only: the claim is what tells the device the list is its own.
+  client.setMutationDefaults([MUTATION.shoppingClaim], {
+    mutationFn: (input: ClaimInput) => {
+      if (!onlineManager.isOnline()) throw new OfflineError();
+      return trpc.shopping.claim.mutate(input);
+    },
+    onSuccess: (results: ClaimResult[]) => {
+      const mine = claimedSessions(results);
+      // The freshest items there are, to enter the shop with (§7.1).
+      for (const result of mine) {
+        client.setQueryData<ListItem[]>(
+          keys.listItems(result.listId),
+          sortItems(result.items),
+        );
+      }
+      adoptOwnSessions(
+        client,
+        mine.map((result) => result.session),
+      );
+      for (const result of results) {
+        if (result.status === "held") {
+          const summary = findListSummary(client, result.listId);
+          if (summary) {
+            upsertListSummary(client, {
+              ...summary,
+              activeSession: result.session,
+            });
+          }
+        }
+      }
+    },
+    onError: report,
+    ...onlineOnly,
+  });
+
+  const toggle = (checked: boolean) => ({
+    mutationFn: (input: CheckItemInput) =>
+      checked
+        ? trpc.items.check.mutate(input)
+        : trpc.items.uncheck.mutate(input),
+    onMutate: (input: CheckItemInput) => {
+      const previous = findItem(client, input.listId, input.itemId);
+      if (previous) {
+        upsertItems(client, input.listId, [
+          checkedItem(previous, checked, meId(client)),
+        ]);
+      }
+      return { previous };
+    },
+    onSuccess: (item: ListItem | null, input: CheckItemInput) => {
+      if (item) {
+        upsertItems(client, input.listId, [item]);
+        return;
+      }
+      // Gone (a late check on an ended session deletes it), or a replay:
+      // the server's list says which.
+      void client.invalidateQueries({
+        queryKey: keys.listItems(input.listId),
+        exact: true,
+      });
+    },
+    onError: (error: unknown, input: CheckItemInput, context: unknown) => {
+      const previous = (context as { previous?: ListItem } | undefined)
+        ?.previous;
+      if (previous) upsertItems(client, input.listId, [previous]);
+      report(error);
+    },
+    retry,
+    retryDelay,
+  });
+
+  client.setMutationDefaults([MUTATION.itemCheck], toggle(true));
+  client.setMutationDefaults([MUTATION.itemUncheck], toggle(false));
+
+  // Queued: the device leaves the shop at once, the server learns later.
+  client.setMutationDefaults([MUTATION.shoppingEnd], {
+    mutationFn: (input: EndSessionInput) => trpc.shopping.end.mutate(input),
+    onMutate: (input: EndSessionInput) => {
+      const [session] = dropOwnSessions(client, [input.sessionId]);
+      if (!session) return {};
+      clearActiveSession(client, session.listId, session.id);
+      const checked = dropCheckedItems(client, session.listId);
+      return { session, checked };
+    },
+    onError: (error: unknown, _input: EndSessionInput, context: unknown) => {
+      const { session, checked } =
+        (context as
+          { session?: ShoppingSession; checked?: ListItem[] } | undefined) ??
+        {};
+      if (session) {
+        adoptOwnSessions(client, [session]);
+        if (checked) upsertItems(client, session.listId, checked);
+      }
+      report(error);
+    },
+    retry,
+    retryDelay,
+  });
+
+  client.setMutationDefaults([MUTATION.shoppingInterrupt], {
+    mutationFn: (input: InterruptSessionInput) => {
+      if (!onlineManager.isOnline()) throw new OfflineError();
+      return trpc.shopping.interrupt.mutate(input);
+    },
+    onSuccess: (session: ShoppingSession) => {
+      clearActiveSession(client, session.listId, session.id);
+    },
+    onError: report,
+    ...onlineOnly,
+  });
+};
+
+/**
+ * Runs a registered mutation outside a component, in the queue of its list:
+ * for actions on several lists at once, as ending all the sessions.
+ */
+export const runListMutation = (
+  client: QueryClient,
+  name: MutationName,
+  listId: string,
+  variables: unknown,
+): void => {
+  client
+    .getMutationCache()
+    .build(client, { mutationKey: [name], scope: { id: listScope(listId) } })
+    .execute(variables)
+    .catch(() => {
+      // Reported by the mutation's own onError.
+    });
 };

@@ -9,7 +9,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import useRequireAuth from "@/hooks/use-require-auth";
 import { Permission, can, roleOf, type ListSummary } from "@pantry/shared";
-import { PencilIcon, PlusIcon, UsersIcon } from "lucide-react";
+import {
+  PencilIcon,
+  PlusIcon,
+  ShoppingCartIcon,
+  UsersIcon,
+} from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -26,9 +31,22 @@ export default function useListsTable() {
   const { desktopColumns, mobileColumns } = useMemo<ListsColumns>(() => {
     const name = columnHelper.accessor("name", {
       header: t("feature.lists.column.name"),
-      cell: ({ getValue }) => (
-        <span className="block max-w-64 truncate">{getValue()}</span>
-      ),
+      cell: ({ getValue, row }) => {
+        const session = row.original.activeSession;
+        return (
+          <span className="flex max-w-80 flex-wrap items-center gap-2">
+            <span className="max-w-64 truncate">{getValue()}</span>
+            {session && (
+              <Badge variant="outline">
+                <ShoppingCartIcon data-icon="inline-start" />
+                {t("feature.shopping.badge", {
+                  name: session.userDisplayName,
+                })}
+              </Badge>
+            )}
+          </span>
+        );
+      },
     });
 
     const permissions = columnHelper.accessor("permissions", {

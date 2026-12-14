@@ -104,10 +104,12 @@ export const itemName = (item: ListItem): string =>
   item.product?.name ?? item.rawText;
 
 /**
- * The order of a list on screen, as the server gives it: by aisle (items
- * without a product under "other"), then by name, then oldest first.
+ * The order of a list on screen, as the server gives it: unchecked first,
+ * then by aisle (items without a product under "other"), then by name, then
+ * oldest first.
  */
 export const compareItems = (a: ListItem, b: ListItem): number =>
+  Number(a.checkedAt !== null) - Number(b.checkedAt !== null) ||
   categoryOrder(a) - categoryOrder(b) ||
   itemName(a).localeCompare(itemName(b), undefined, { sensitivity: "base" }) ||
   a.createdAt.localeCompare(b.createdAt) ||

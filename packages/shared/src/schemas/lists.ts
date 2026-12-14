@@ -8,6 +8,7 @@ import {
   userIdSchema,
 } from "./common.js";
 import { Role } from "../permissions.js";
+import type { ShoppingSession } from "./shopping.js";
 
 export const listSchema = z.object({
   id: entityIdSchema,
@@ -19,6 +20,8 @@ export type ListSummary = List & {
   createdBy: string;
   createdByDisplayName: string;
   permissions: number;
+  /** Whoever is shopping the list now, the caller included; else null. */
+  activeSession: ShoppingSession | null;
 };
 
 export const createListInputSchema = mutationSchema.extend({

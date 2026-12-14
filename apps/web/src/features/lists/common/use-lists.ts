@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { sortItems } from "@/lib/cache";
 import { keys } from "@/lib/keys";
@@ -17,9 +17,12 @@ export const useListMembers = (listId: string) =>
   });
 
 /** The items of a list, in the order they are shown. */
-export const useListItems = (listId: string) =>
-  useQuery({
+export const listItemsQuery = (listId: string) =>
+  queryOptions({
     queryKey: keys.listItems(listId),
     queryFn: () =>
       trpc.items.list.query({ listId }).then((items) => sortItems(items)),
   });
+
+export const useListItems = (listId: string) =>
+  useQuery(listItemsQuery(listId));

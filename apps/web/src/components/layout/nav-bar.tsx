@@ -45,6 +45,7 @@ import type { ParseKeys } from "i18next";
 import { APP_NAME, APP_VERSION } from "@/lib/app-info";
 import { useLists } from "@/features/lists/common/use-lists";
 import { listItemsPath } from "@/features/lists/common/writable-lists";
+import type { ShoppingLocationState } from "@/features/shopping/shopping-page";
 
 type NavItem = { to: string; key: ParseKeys };
 
@@ -264,6 +265,10 @@ export default function NavBar() {
                 className="px-2 sm:px-3"
                 onClick={() => {
                   if (id === "add") void navigate(listItemsPath(lists.data));
+                  if (id === "shop") {
+                    const state: ShoppingLocationState = { quickClaim: true };
+                    void navigate("/shopping", { state });
+                  }
                 }}
               >
                 <Icon data-icon="inline-start" />

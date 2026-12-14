@@ -282,6 +282,22 @@ export const activeSession = async (
   return session ?? null;
 };
 
+/** The open session of each of the lists that has one. */
+export const openSessionsByList = async (
+  db: Executor,
+  listIds: readonly string[],
+): Promise<Map<string, ShoppingSession>> => {
+  if (listIds.length === 0) return new Map();
+  const sessions = await selectSessions(
+    db,
+    and(
+      inArray(shoppingSessions.listId, [...listIds]),
+      isNull(shoppingSessions.endedAt),
+    ),
+  );
+  return new Map(sessions.map((session) => [session.listId, session]));
+};
+
 /**
  * Checks (puts in the cart) or unchecks an item under the caller's session
  * (§7.2). Queued offline, so the session may have ended meanwhile:

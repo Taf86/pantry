@@ -25,6 +25,7 @@ import { users } from "../../db/schema/users.js";
 import { claimMutation } from "./mutations.js";
 import { TRPCError } from "@trpc/server";
 import {
+  openSessionsByList,
   publishClosed,
   revokeSessionsTx,
 } from "../shopping/shopping.service.js";
@@ -42,7 +43,10 @@ export const getLists = async (
     .where(memberCan(Permission.Read))
     .orderBy(desc(listMembers.permissions), asc(lists.id));
 
-  return rows.map(serializeDates);
+  return withActiveSessions(
+    deps.db,
+    rows.map((row) => serializeDates(row)),
+  );
 };
 
 export const createList = async (
@@ -419,7 +423,23 @@ const requireListSummary = async (
   if (!list) {
     throw new TRPCError({ code: "NOT_FOUND", message: "List not existing." });
   }
-  return list;
+  const sessions = await openSessionsByList(db, [listId]);
+  return { ...list, activeSession: sessions.get(listId) ?? null };
+};
+
+/** Adds who is shopping each list, in one query for all of them. */
+const withActiveSessions = async (
+  db: Executor,
+  rows: ReadonlyArray<Omit<ListSummary, "activeSession">>,
+): Promise<ListSummary[]> => {
+  const sessions = await openSessionsByList(
+    db,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => ({
+    ...row,
+    activeSession: sessions.get(row.id) ?? null,
+  }));
 };
 
 const listSelection = {

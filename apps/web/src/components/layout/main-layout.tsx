@@ -1,7 +1,9 @@
 import { Outlet } from "react-router-dom";
+import { useShoppingSync } from "@/features/shopping/use-shopping";
 import NavBar from "./nav-bar";
 
 export default function MainLayout() {
+  useShoppingSync();
   return (
     <div className="bg-background text-foreground min-h-svh">
       <NavBar />

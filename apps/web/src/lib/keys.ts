@@ -12,6 +12,12 @@ export const keys = {
   list: (listId: string) => ["list", listId] as const,
   listMembers: (listId: string) => ["list", listId, "members"] as const,
   listItems: (listId: string) => ["list", listId, "items"] as const,
+  listShopper: (listId: string) => ["list", listId, "shopper"] as const,
+
+  /** This user's open shopping sessions, as this device knows them. */
+  shoppingSessions: () => ["shopping", "sessions"] as const,
+  /** Own sessions ended by others, until the user dismisses the notice. */
+  shoppingNotices: () => ["shopping", "notices"] as const,
 
   adminTenants: () => ["admin", "tenants"] as const,
 

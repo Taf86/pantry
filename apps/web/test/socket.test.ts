@@ -22,6 +22,7 @@ const aSummary = (overrides: Partial<ListSummary> = {}): ListSummary => ({
   createdBy: ME,
   createdByDisplayName: "Me",
   permissions: Role.Owner,
+  activeSession: null,
   ...overrides,
 });
 

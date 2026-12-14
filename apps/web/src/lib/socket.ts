@@ -23,6 +23,12 @@ import {
 } from "./cache";
 import { keys } from "./keys";
 import { MUTATION } from "./mutations";
+import {
+  adoptOwnSessions,
+  clearActiveSession,
+  ownSessionOf,
+  setActiveSession,
+} from "./shopping-cache";
 
 export interface RemoteNotice {
   kind: "deleted" | "revoked";
@@ -139,15 +145,28 @@ export const applyServerEvent = (
       return null;
 
     case "session.started":
+      // The session is the user's, not the device's: one claimed on another
+      // device of theirs is taken up here too.
+      if (event.session.userId === meId(client)) {
+        adoptOwnSessions(client, [event.session]);
+      } else {
+        setActiveSession(client, event.listId, event.session);
+      }
       return null;
 
     case "session.ended":
+      clearActiveSession(client, event.listId, event.sessionId);
+      // One of the user's: the server says how it ended, and by whom.
+      if (ownSessionOf(client, event.listId)?.id === event.sessionId) {
+        void client.invalidateQueries({ queryKey: keys.shoppingSessions() });
+      }
       return null;
   }
 };
 
 export const resyncAfterReconnect = (client: QueryClient): void => {
   invalidateLists(client);
+  void client.invalidateQueries({ queryKey: keys.shoppingSessions() });
   invalidateCatalog(client);
   void client.invalidateQueries({ queryKey: ["list"] });
 };

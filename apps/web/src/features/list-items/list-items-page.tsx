@@ -11,11 +11,14 @@ import {
 import { formReturnState } from "@/hooks/use-leave-form";
 import { Permission, can } from "@pantry/shared";
 import { PlusIcon } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useLists } from "../lists/common/use-lists";
 import { writableLists } from "../lists/common/writable-lists";
+import { meId } from "@/lib/shopping-cache";
+import SessionBanner from "../shopping/session-banner";
 import ListItemsEditor from "./list-items-editor";
 import ListSelect from "./list-select";
 
@@ -27,6 +30,7 @@ export default function ListItemsPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { listId } = useParams<{ listId: string }>();
+  const client = useQueryClient();
 
   const lists = useLists();
   const writable = useMemo(() => writableLists(lists.data), [lists.data]);
@@ -93,7 +97,10 @@ export default function ListItemsPage() {
             }
           />
           {list ? (
-            <ListItemsEditor key={list.id} listId={list.id} />
+            <>
+              <SessionBanner list={list} me={meId(client)} />
+              <ListItemsEditor key={list.id} listId={list.id} />
+            </>
           ) : (
             <p className="text-sm text-muted-foreground">
               {t("feature.listItems.chooseList")}
