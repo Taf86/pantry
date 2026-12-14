@@ -141,7 +141,8 @@ export default function AddItemsForm({
       else submit();
       return;
     }
-    if (event.key === "Escape" && shown) {
+    if (event.key === "Escape") {
+      // Always: a search field would otherwise clear the text on Escape.
       event.preventDefault();
       setOpen(false);
       setActive(-1);
@@ -156,9 +157,10 @@ export default function AddItemsForm({
     add(pasted);
   };
 
-  // Not a <form>: inside one, iOS Safari and Chrome on Android put their
-  // autofill bar (passwords, cards, addresses) over the keyboard, whatever
-  // autocomplete says. Enter and the button submit by hand instead.
+  // Not a <form>, and type="search": otherwise iOS Safari and Chrome on
+  // Android put their autofill bar (passwords, cards, addresses) over the
+  // keyboard, whatever autocomplete says; search fields are never autofilled.
+  // Enter and the button submit by hand instead.
   return (
     <div className="max-w-md">
       <Field>
@@ -189,8 +191,10 @@ export default function AddItemsForm({
               }}
               onPaste={onPaste}
               placeholder={t("feature.listItems.add.placeholder")}
+              type="search"
               autoComplete="off"
               enterKeyHint="done"
+              className="[&::-webkit-search-cancel-button]:appearance-none"
               autoFocus
             />
             <ul

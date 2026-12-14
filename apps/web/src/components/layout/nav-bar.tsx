@@ -1,6 +1,7 @@
 import {
   useState,
   type ForwardRefExoticComponent,
+  type MouseEvent,
   type RefAttributes,
 } from "react";
 import {
@@ -48,6 +49,7 @@ import { useLists } from "@/features/lists/common/use-lists";
 import { listItemsPath } from "@/features/lists/common/writable-lists";
 import type { ShoppingLocationState } from "@/features/shopping/shopping-page";
 import { useSync } from "@/hooks/use-sync";
+import { useBackDismiss } from "@/hooks/use-back-dismiss";
 
 type NavItem = { to: string; key: ParseKeys };
 
@@ -131,6 +133,16 @@ export default function NavBar() {
   const queryClient = useQueryClient();
   const lists = useLists();
   const { sync, syncing } = useSync();
+  const closeNavThen = useBackDismiss(navOpen, setNavOpen);
+
+  // Navigate only once the menu's history entry is popped, so going back
+  // after a menu navigation returns to the previous page.
+  const onMobileNavClick = (e: MouseEvent<HTMLAnchorElement>, to: string) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
+      return;
+    e.preventDefault();
+    closeNavThen(() => void navigate(to));
+  };
 
   const navItems = isAdminPage
     ? adminPageNavItems
@@ -202,7 +214,7 @@ export default function NavBar() {
                   <NavLink
                     to={group.to}
                     end
-                    onClick={() => setNavOpen(false)}
+                    onClick={(e) => onMobileNavClick(e, group.to)}
                     className={({ isActive }) =>
                       cn(
                         "text-muted-foreground text-xs font-semibold tracking-wider uppercase",
@@ -217,7 +229,7 @@ export default function NavBar() {
                       <li key={item.to}>
                         <NavLink
                           to={item.to}
-                          onClick={() => setNavOpen(false)}
+                          onClick={(e) => onMobileNavClick(e, item.to)}
                           className={({ isActive }) =>
                             cn(
                               "text-foreground/70 hover:text-foreground block py-1.5 text-lg font-medium transition-colors",

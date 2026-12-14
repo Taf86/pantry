@@ -1,5 +1,6 @@
 {
   "name": "pantry",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "prepare": "node scripts/setup-hooks.mjs",
