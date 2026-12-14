@@ -54,6 +54,8 @@
       "menu": "Menu",
       "logout": "Logout",
       "version": "Version {{version}}",
+      "sync": "Sync",
+      "syncing": "Syncing",
       "group": {
         "home": "Home",
         "admin": "Admin"

@@ -21,7 +21,6 @@ import {
   useMemo,
   useState,
   type ClipboardEvent,
-  type FormEvent,
   type KeyboardEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -116,8 +115,7 @@ export default function AddItemsForm({
     reset();
   };
 
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (add(text)) reset();
   };
 
@@ -136,12 +134,11 @@ export default function AddItemsForm({
       });
       return;
     }
-    if (event.key === "Enter" && shown && active >= 0) {
-      const suggestion = suggestions[active];
-      if (suggestion) {
-        event.preventDefault();
-        pick(suggestion);
-      }
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      const suggestion = shown && active >= 0 ? suggestions[active] : null;
+      if (suggestion) pick(suggestion);
+      else submit();
       return;
     }
     if (event.key === "Escape" && shown) {
@@ -159,8 +156,11 @@ export default function AddItemsForm({
     add(pasted);
   };
 
+  // Not a <form>: inside one, iOS Safari and Chrome on Android put their
+  // autofill bar (passwords, cards, addresses) over the keyboard, whatever
+  // autocomplete says. Enter and the button submit by hand instead.
   return (
-    <form onSubmit={onSubmit} className="max-w-md">
+    <div className="max-w-md">
       <Field>
         <FieldLabel htmlFor={INPUT_ID}>
           {t("feature.listItems.add.label")}
@@ -254,13 +254,13 @@ export default function AddItemsForm({
               })}
             </ul>
           </div>
-          <Button type="submit" disabled={text.trim() === ""}>
+          <Button type="button" onClick={submit} disabled={text.trim() === ""}>
             <PlusIcon data-icon="inline-start" />
             {t("feature.listItems.add.submit")}
           </Button>
         </div>
         <FieldDescription>{t("feature.listItems.add.hint")}</FieldDescription>
       </Field>
-    </form>
+    </div>
   );
 }

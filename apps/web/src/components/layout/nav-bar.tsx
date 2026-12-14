@@ -17,6 +17,7 @@ import {
   LogOutIcon,
   // PackagePlusIcon,
   PlusIcon,
+  RefreshCwIcon,
   ShoppingCartIcon,
   type LucideProps,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import { APP_NAME, APP_VERSION } from "@/lib/app-info";
 import { useLists } from "@/features/lists/common/use-lists";
 import { listItemsPath } from "@/features/lists/common/writable-lists";
 import type { ShoppingLocationState } from "@/features/shopping/shopping-page";
+import { useSync } from "@/hooks/use-sync";
 
 type NavItem = { to: string; key: ParseKeys };
 
@@ -128,6 +130,7 @@ export default function NavBar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const lists = useLists();
+  const { sync, syncing } = useSync();
 
   const navItems = isAdminPage
     ? adminPageNavItems
@@ -231,7 +234,20 @@ export default function NavBar() {
                 </section>
               ))}
             </nav>
-            <SheetFooter className="text-muted-foreground border-t px-6 text-xs">
+            <div className="mt-auto border-t px-6 py-3">
+              <button
+                type="button"
+                onClick={() => void sync()}
+                disabled={syncing}
+                className="text-foreground/70 hover:text-foreground flex w-full items-center gap-3 py-1.5 text-lg font-medium transition-colors disabled:opacity-60"
+              >
+                <RefreshCwIcon
+                  className={cn("size-4", syncing && "animate-spin")}
+                />
+                {t("feature.navBar.sync")}
+              </button>
+            </div>
+            <SheetFooter className="text-muted-foreground mt-0 border-t px-6 text-xs">
               <span className="text-foreground font-medium">{APP_NAME}</span>
               <span>
                 {t("feature.navBar.version", { version: APP_VERSION })}
