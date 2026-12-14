@@ -24,11 +24,7 @@ export default function ErrorPage({
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button
-          variant="link"
-          nativeButton={false}
-          render={<Link to="/" />}
-        >
+        <Button variant="link" nativeButton={false} render={<Link to="/" />}>
           {t("feature.notFound.home")}
         </Button>
       </EmptyContent>

@@ -18,11 +18,7 @@ export default function NotFoundPage() {
         <EmptyDescription>{t("feature.notFound.description")}</EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <Button
-          variant="link"
-          nativeButton={false}
-          render={<Link to="/" />}
-        >
+        <Button variant="link" nativeButton={false} render={<Link to="/" />}>
           {t("feature.notFound.home")}
         </Button>
       </EmptyContent>
