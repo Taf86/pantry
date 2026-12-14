@@ -4,8 +4,7 @@ const MARKER = "__backDismiss";
 
 type MarkedState = { [MARKER]?: true } | null;
 
-const isOnTop = () =>
-  (window.history.state as MarkedState)?.[MARKER] === true;
+const isOnTop = () => (window.history.state as MarkedState)?.[MARKER] === true;
 
 /**
  * Lets the browser/OS back gesture close an overlay (menu, drawer) instead of
