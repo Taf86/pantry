@@ -10,7 +10,7 @@ export default function RequireGuest() {
   if (session.isPending) return <SessionLoader />;
   if (session.isError) return <ServiceUnavailablePage />;
   if (session?.data)
-    return <Navigate to={location.state?.from?.pathname ?? "/lists"} replace />;
+    return <Navigate to={location.state?.from?.pathname ?? "/"} replace />;
 
   return <Outlet />;
 }

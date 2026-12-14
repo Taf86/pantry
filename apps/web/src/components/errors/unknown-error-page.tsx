@@ -24,7 +24,7 @@ export default function UnknownErrorPage() {
         <Button
           variant="link"
           nativeButton={false}
-          render={<a href="/lists" />}
+          render={<a href="/" />}
         >
           {t("feature.notFound.home")}
         </Button>

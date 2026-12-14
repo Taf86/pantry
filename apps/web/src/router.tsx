@@ -18,7 +18,7 @@ import RequestsPage from "./features/admin/requests/requests-page";
 import AcceptRequestPage from "./features/admin/requests/accept-request-page";
 import RequestPage from "./features/auth/request-page";
 import ShoppingPage from "./features/shopping/shopping-page";
-import PantriesPage from "./features/pantries/pantries-page";
+// import PantriesPage from "./features/pantries/pantries-page";
 import UnknownErrorPage from "./components/errors/unknown-error-page";
 import RootLayout from "./components/layout/root-layout";
 import ListPage from "./features/lists/list-page";
@@ -57,7 +57,7 @@ const router = createBrowserRouter([
           {
             element: <MainLayout />,
             children: [
-              { index: true, loader: () => replace("/lists") },
+              { index: true, loader: () => replace("/shopping") },
               { path: "lists", element: <ListsPage /> },
               { path: "lists/new", element: <ListPage /> },
               { path: "lists/:listId/edit", element: <ListPage /> },
@@ -69,7 +69,7 @@ const router = createBrowserRouter([
               { path: "list-items", element: <ListItemsPage /> },
               { path: "list-items/:listId", element: <ListItemsPage /> },
               { path: "shopping", element: <ShoppingPage /> },
-              { path: "pantries", element: <PantriesPage /> },
+              // { path: "pantries", element: <PantriesPage /> },
               {
                 path: "admin",
                 element: <RequireAdmin />,

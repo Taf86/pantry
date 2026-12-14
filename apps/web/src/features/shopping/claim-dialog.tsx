@@ -34,6 +34,7 @@ export default function ClaimDialog({
   lists,
   mode,
   room = MAX_LISTS_PER_CLAIM,
+  counts,
   onClaimed,
 }: {
   open: boolean;
@@ -42,6 +43,8 @@ export default function ClaimDialog({
   mode: "start" | "add";
   /** How many more lists the trip may take. */
   room?: number;
+  /** Items still to buy per list, shown beside each name once known. */
+  counts?: ReadonlyMap<string, number | undefined>;
   onClaimed: (results: ClaimResult[]) => void;
 }) {
   const { t } = useTranslation();
@@ -111,8 +114,16 @@ export default function ClaimDialog({
             </span>
             <ul className="list-inside list-disc">
               {lists.map((list) => (
-                <li key={list.id} className="font-medium">
-                  {list.name}
+                <li key={list.id}>
+                  <span className="font-medium">{list.name}</span>
+                  {counts?.get(list.id) !== undefined && (
+                    <span className="text-muted-foreground">
+                      {" · "}
+                      {t("feature.shopping.toBuy", {
+                        count: counts.get(list.id),
+                      })}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
