@@ -93,6 +93,7 @@ export const createRealtimeHarness = async (
     limits,
     events: nullEventBus,
     notifier: { requestQueued: () => undefined, stop: () => Promise.resolve() },
+    resolution: null,
   };
 
   const httpServer: HttpServer = createServer();

@@ -3,8 +3,11 @@ import { loadConfig } from "./config/env.js";
 import type { AppServices } from "./context.js";
 import { createDatabase } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
+import { startAiRetryJob } from "./jobs/ai-retry.js";
 import { startCleanupJob } from "./jobs/cleanup.js";
 import { createLogger } from "./logger.js";
+import { createChatResolver } from "./services/ai/resolver.js";
+import { createResolutionQueue } from "./services/items/resolution-queue.js";
 import { createAdminNotifier } from "./services/notifications/admin-notifier.js";
 import { createAppLimits } from "./server/rate-limit.js";
 import { buildServer } from "./server/server.js";
@@ -32,7 +35,20 @@ const main = async (): Promise<void> => {
       },
     }),
     events: nullEventBus,
+    resolution: null,
   };
+  if (config.ai) {
+    services.resolution = createResolutionQueue({
+      deps: services,
+      resolver: createChatResolver({
+        providers: config.ai.providers,
+        logger: logger.child({ module: "ai" }),
+      }),
+      logger,
+    });
+  } else {
+    logger.info("No AI provider configured: unresolved items stay failed.");
+  }
   const app = await buildServer(services);
   await app.ready();
 
@@ -40,6 +56,15 @@ const main = async (): Promise<void> => {
   services.events = realtime.bus;
 
   const stopCleanup = startCleanupJob(db, logger);
+  const resolution = services.resolution;
+  const stopAiRetry = resolution
+    ? startAiRetryJob(resolution, logger)
+    : () => undefined;
+  if (resolution) {
+    const requeued = await resolution.requeuePending();
+    if (requeued > 0)
+      logger.info({ items: requeued }, "Pending items requeued.");
+  }
   await app.listen({ port: config.PORT, host: config.HOST });
   logger.info({ port: config.PORT }, "pantry-api listening.");
 
@@ -58,6 +83,8 @@ const main = async (): Promise<void> => {
     try {
       logger.info({ signal }, "Shutting down.");
       await stopCleanup();
+      stopAiRetry();
+      await resolution?.stop();
       await notifier.stop();
       limits.stop();
       await realtime.close();

@@ -128,6 +128,10 @@ Vale la pena rifarla dopo ogni import di codice da fuori.
 `POSTGRES_PASSWORD` e `BETTER_AUTH_SECRET` si ruotano quando serve: la prima richiede di
 aggiornare anche il ruolo Postgres, la seconda invalida le sessioni e basta.
 
+Le chiavi dei provider AI (`AI_PRIMARY_API_KEY`, `AI_FALLBACK_API_KEY`) si ruotano dalla console
+del provider e si riavvia l'API: nessuno stato dipende da loro. Nel frattempo gli item finiscono
+`failed` e il job di retry li riprende.
+
 Le chiavi **VAPID no**, e non è ovvio. Una `PushSubscription` nasce legata crittograficamente
 all'`applicationServerKey` con cui è stata creata: cambiare la coppia non rende le vecchie
 iscrizioni "da rinnovare", le rende **inutilizzabili**, e il servizio push risponde 403 invece dei

@@ -23,11 +23,14 @@ import type { EventBus } from "../../realtime/events.js";
 import { lockList, requireListPermission } from "../lists/membership.js";
 import { claimMutation } from "../lists/mutations.js";
 import { learnAlias, productOfLink } from "./learning.js";
+import type { ResolutionQueue } from "./resolution-queue.js";
 import { resolveItemText } from "./resolve.js";
 
 export interface ItemDeps {
   db: Database;
   events: EventBus;
+  /** The AI step; without it a text nothing matches is `failed` at once. */
+  resolution?: ResolutionQueue | null;
 }
 
 /**
@@ -42,8 +45,9 @@ export const getItems = async (
 
 /**
  * Adds one item per entry. A picked suggestion arrives with its product; any
- * other text goes through the resolution, and stays `failed` when nothing in
- * the catalog matches it. Quantity and unit are the client's when sent, else
+ * other text goes through the resolution, and when nothing in the catalog
+ * matches it stays `pending` for the AI, after the answer, or `failed` when
+ * the AI is off. Quantity and unit are the client's when sent, else
  * those the shared parser finds in the text.
  */
 export const createItems = async (
@@ -65,21 +69,29 @@ export const createItems = async (
     );
 
     const inserted: string[] = [];
+    const pending: string[] = [];
     const used = new Set<string>();
+    const aiOn = Boolean(deps.resolution);
     for (const item of input.items) {
-      const productId = await insertItem(
+      const outcome = await insertItem(
         tx,
         tenantId,
         input.listId,
         userId,
         item,
+        aiOn,
       );
-      if (productId === false) continue;
+      if (outcome === false) continue;
       inserted.push(item.id);
-      if (productId) used.add(productId);
+      if (outcome.productId) used.add(outcome.productId);
+      if (outcome.resolution === "pending") pending.push(item.id);
     }
-    return { created: inserted, tenantId, productIds: [...used] };
+    return { created: inserted, pending, tenantId, productIds: [...used] };
   });
+
+  if (outcome && outcome.pending.length > 0) {
+    deps.resolution?.enqueue(outcome.tenantId, outcome.pending);
+  }
 
   const items = await readItems(
     deps,
@@ -218,9 +230,9 @@ export const deleteItem = async (
 };
 
 /**
- * Inserts one item and returns the product it got, if any; false when the id
- * is already an item of this list (sent twice in the same batch, or by a
- * replay under another mutation id).
+ * Inserts one item and returns how it was resolved; false when the id is
+ * already an item of this list (sent twice in the same batch, or by a replay
+ * under another mutation id).
  */
 const insertItem = async (
   tx: Executor,
@@ -228,9 +240,12 @@ const insertItem = async (
   listId: string,
   userId: string,
   item: NewItem,
-): Promise<string | null | false> => {
+  aiOn: boolean,
+): Promise<
+  { productId: string | null; resolution: ItemResolution } | false
+> => {
   const measure = measureOf(item);
-  const { productId, resolution } = await productOf(tx, tenantId, item);
+  const { productId, resolution } = await productOf(tx, tenantId, item, aiOn);
 
   const inserted = await tx
     .insert(listItems)
@@ -262,10 +277,10 @@ const insertItem = async (
   if (productId) {
     await recordUse(tx, tenantId, productId, measure);
   }
-  return productId;
+  return { productId, resolution };
 };
 
-type Measure = { quantity: number | null; unitCode: UnitCode | null };
+export type Measure = { quantity: number | null; unitCode: UnitCode | null };
 
 /** The client's quantity and unit when it sent them, else the parser's. */
 const measureOf = (item: NewItem): Measure => {
@@ -283,6 +298,7 @@ const productOf = async (
   tx: Executor,
   tenantId: string,
   item: NewItem,
+  aiOn: boolean,
 ): Promise<{ productId: string | null; resolution: ItemResolution }> => {
   if (item.productId) {
     const [product] = await tx
@@ -304,14 +320,14 @@ const productOf = async (
   const resolution = await resolveItemText(tx, tenantId, item.rawText);
   return resolution.status === "resolved"
     ? { productId: resolution.productId, resolution: "resolved" }
-    : { productId: null, resolution: "failed" };
+    : { productId: null, resolution: aiOn ? "pending" : "failed" };
 };
 
 /**
  * A new item of the product: it counts for the ranking of the suggestions,
  * and its measure, when it has one, becomes the one proposed next time.
  */
-const recordUse = async (
+export const recordUse = async (
   tx: Executor,
   tenantId: string,
   productId: string,
@@ -351,7 +367,7 @@ const recordMeasure = async (
 const OTHER_SORT_ORDER =
   Categories.find((category) => category.code === "other")?.sortOrder ?? 0;
 
-const selectItems = async (
+export const selectItems = async (
   db: Executor,
   where: SQL | undefined,
 ): Promise<ListItem[]> => {
@@ -447,7 +463,7 @@ export const publishProducts = (
   });
 };
 
-const publishUpserted = (deps: ItemDeps, items: ListItem[]): void => {
+export const publishUpserted = (deps: ItemDeps, items: ListItem[]): void => {
   for (const item of items) {
     deps.events.publish({ type: "item.upserted", listId: item.listId, item });
   }

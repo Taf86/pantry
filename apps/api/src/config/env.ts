@@ -8,6 +8,16 @@ const optionalText = z
   .transform((value) => (value === "" ? undefined : value))
   .optional();
 
+const optionalUrl = optionalText.refine(
+  (value) => value === undefined || URL.canParse(value),
+  { message: "must be a URL" },
+);
+
+const AI_ROLES = ["PRIMARY", "FALLBACK"] as const;
+type AiRole = (typeof AI_ROLES)[number];
+const aiKeys = (role: AiRole) =>
+  [`AI_${role}_BASE_URL`, `AI_${role}_API_KEY`, `AI_${role}_MODEL`] as const;
+
 const envSchema = rawDbEnvSchema
   .safeExtend({
     NODE_ENV: z
@@ -35,6 +45,39 @@ const envSchema = rawDbEnvSchema
         value.startsWith("https://"),
       { message: "must be a mailto: address or an https: URL" },
     ),
+
+    AI_PRIMARY_BASE_URL: optionalUrl,
+    AI_PRIMARY_API_KEY: optionalText,
+    AI_PRIMARY_MODEL: optionalText,
+    AI_FALLBACK_BASE_URL: optionalUrl,
+    AI_FALLBACK_API_KEY: optionalText,
+    AI_FALLBACK_MODEL: optionalText,
+  })
+  .check((ctx) => {
+    for (const role of AI_ROLES) {
+      const keys = aiKeys(role);
+      const missing = keys.filter((key) => ctx.value[key] === undefined);
+      if (missing.length === 0 || missing.length === keys.length) continue;
+      for (const key of missing) {
+        ctx.issues.push({
+          code: "custom",
+          input: ctx.value,
+          path: [key],
+          message: `the ${role.toLowerCase()} AI provider needs base URL, key and model, or none of them`,
+        });
+      }
+    }
+    if (
+      ctx.value.AI_FALLBACK_BASE_URL !== undefined &&
+      ctx.value.AI_PRIMARY_BASE_URL === undefined
+    ) {
+      ctx.issues.push({
+        code: "custom",
+        input: ctx.value,
+        path: ["AI_PRIMARY_BASE_URL"],
+        message: "a fallback AI provider needs a primary one",
+      });
+    }
   })
   .check((ctx) => {
     const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: key } = ctx.value;
@@ -75,11 +118,27 @@ export interface PushConfig {
   subject: string;
 }
 
+/** An OpenAI-compatible chat completions endpoint. */
+export interface AiProvider {
+  /** For the logs: role and host, never the key. */
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+}
+
+/** The providers in the order they are tried. */
+export interface AiConfig {
+  providers: AiProvider[];
+}
+
 export interface AppConfig extends RawEnv {
   databaseUrl: string;
   appUrl: string;
   trustedOrigins: string[];
   push: PushConfig | null;
+  /** Null when no provider is configured: unresolved texts end up `failed`. */
+  ai: AiConfig | null;
   isProduction: boolean;
   isTest: boolean;
 }
@@ -106,10 +165,29 @@ export const loadConfig = (
         }
       : null;
 
+  const providers = AI_ROLES.flatMap((role): AiProvider[] => {
+    const [baseUrlKey, apiKeyKey, modelKey] = aiKeys(role);
+    const baseUrl = env[baseUrlKey];
+    const apiKey = env[apiKeyKey];
+    const model = env[modelKey];
+    if (baseUrl === undefined || apiKey === undefined || model === undefined) {
+      return [];
+    }
+    return [
+      {
+        name: `${role.toLowerCase()}:${new URL(baseUrl).host}`,
+        baseUrl: baseUrl.replace(/\/+$/, ""),
+        apiKey,
+        model,
+      },
+    ];
+  });
+
   return {
     ...env,
     databaseUrl: buildDbUrl(env),
     push,
+    ai: providers.length > 0 ? { providers } : null,
     appUrl,
     trustedOrigins: [appUrl, ...extra],
     isProduction,

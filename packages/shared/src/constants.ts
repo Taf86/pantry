@@ -116,6 +116,22 @@ export const MAX_QUANTITY = 1_000_000;
 /** Most items a single create may carry, e.g. a pasted list. */
 export const MAX_ITEMS_PER_CREATE = 50;
 export const MAX_CONTACT_LENGTH = 200;
+
+/**
+ * Item texts a tenant may send to the AI in a day. A free tier is shared by
+ * every tenant: the quota keeps one of them from spending it for all.
+ */
+export const MAX_AI_RESOLUTIONS_PER_TENANT_PER_DAY = 200;
+/** How long one provider may take to answer before the next is tried. */
+export const AI_TIMEOUT_MS = 10_000;
+/** Most items resolved by a single AI call. */
+export const MAX_AI_BATCH = 20;
+/** AI calls an item may take part in before it stays `failed` for good. */
+export const MAX_AI_ATTEMPTS = 3;
+/** Only `failed` items created within this window are retried. */
+export const AI_RETRY_WINDOW_HOURS = 24;
+/** Retention of the daily AI usage counters. */
+export const AI_USAGE_RETENTION_DAYS = 7;
 /** Most tenants a users list can be filtered by at once. */
 export const MAX_TENANT_FILTER = 100;
 

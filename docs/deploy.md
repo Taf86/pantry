@@ -432,6 +432,24 @@ errore, ed è meglio scoprirlo al boot che alla prima notifica. `VAPID_SUBJECT` 
 
 **Rotazione**: vedi [secrets.md](secrets.md) — non è gratuita come le altre due.
 
+Anche la risoluzione AI degli item è **facoltativa** (docs/list-items.md §6): due provider
+OpenAI-compatible, il primario e una riserva, ciascuno con base URL, chiave e modello.
+
+```
+AI_PRIMARY_BASE_URL=https://api.groq.com/openai/v1
+AI_PRIMARY_API_KEY=
+AI_PRIMARY_MODEL=
+AI_FALLBACK_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AI_FALLBACK_API_KEY=
+AI_FALLBACK_MODEL=
+```
+
+Senza primario l'AI è spenta e i testi che il catalogo non conosce restano `failed`, da
+strutturare a mano. Come per VAPID, mezzo provider (manca uno dei tre valori) o una riserva senza
+primario fanno rifiutare l'avvio. Il modello va scelto nella console del provider, verificando
+limiti del free tier e supporto al JSON mode: il catalogo gratuito cambia senza preavviso, ed è per
+questo che sta in env. Il container deve poter uscire verso i due host.
+
 > **Da sapere:** il container `api` deve poter uscire verso `fcm.googleapis.com`,
 > `*.push.services.mozilla.com` e `web.push.apple.com`. `ufw` filtra solo l'ingresso e il bridge
 > Docker lascia uscire, quindi oggi non c'è niente da fare — ma un domani che si stringa l'uscita,

@@ -1,8 +1,10 @@
-import { lt } from "drizzle-orm";
+import { AI_USAGE_RETENTION_DAYS } from "@pantry/shared";
+import { lt, sql } from "drizzle-orm";
 // import { APPLIED_MUTATION_TTL_DAYS } from "@pantry/shared";
 import type { Logger } from "pino";
 
 import type { Database } from "../db/client.js";
+import { aiUsage } from "../db/schema/ai-usage.js";
 import { sessions } from "../db/schema/sessions.js";
 // import { appliedMutations } from "../db/schema/support.js";
 import { sweepStaleInvites } from "../services/admin/invites.service.js";
@@ -37,6 +39,16 @@ const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
 
   const stalePushSubscriptions = await sweepStalePushSubscriptions(db);
 
+  const staleAiUsage = await db
+    .delete(aiUsage)
+    .where(
+      lt(
+        aiUsage.day,
+        sql`(now() at time zone 'utc')::date - ${AI_USAGE_RETENTION_DAYS}::int`,
+      ),
+    )
+    .returning({ tenantId: aiUsage.tenantId });
+
   logger.info(
     {
       // mutations: staleMutations.length,
@@ -45,6 +57,7 @@ const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
       requests: decidedRequests,
       expiredRequests,
       pushSubscriptions: stalePushSubscriptions,
+      aiUsage: staleAiUsage.length,
     },
     "Cleanup completed.",
   );

@@ -170,6 +170,7 @@ export const createServerHarness = async (
     limits,
     events,
     notifier: { requestQueued: () => undefined, stop: () => Promise.resolve() },
+    resolution: null,
   };
 
   const app = await buildServer(services);

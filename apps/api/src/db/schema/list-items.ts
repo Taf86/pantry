@@ -6,6 +6,7 @@ import {
   index,
   numeric,
   pgTable,
+  smallint,
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
@@ -33,6 +34,8 @@ export const listItems = pgTable(
     unitCode: text("unit_code").references(() => units.code),
     note: text("note"),
     resolution: text("resolution", { enum: ItemResolutions }).notNull(),
+    /** AI calls the item took part in: past `MAX_AI_ATTEMPTS` it is not retried. */
+    aiAttempts: smallint("ai_attempts").notNull().default(0),
     /** Null once its creator is deleted: the item stays on the list. */
     createdBy: text("created_by").references(() => users.id, {
       onDelete: "set null",
@@ -47,6 +50,9 @@ export const listItems = pgTable(
   (table) => [
     index("idx_list_items_list").on(table.listId),
     index("idx_list_items_product").on(table.productId),
+    index("idx_list_items_unresolved")
+      .on(table.createdAt)
+      .where(sql`${table.resolution} IN ('pending', 'failed')`),
     foreignKey({
       name: "list_items_list_tenant_lists_fkey",
       columns: [table.listId, table.tenantId],

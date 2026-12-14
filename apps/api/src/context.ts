@@ -5,6 +5,7 @@ import type { AppConfig } from "./config/env.js";
 import type { AdminNotifier } from "./services/notifications/admin-notifier.js";
 import type { AppLimits } from "./server/rate-limit.js";
 import type { EventBus } from "./realtime/events.js";
+import type { ResolutionQueue } from "./services/items/resolution-queue.js";
 
 export interface AppServices {
   config: AppConfig;
@@ -14,4 +15,6 @@ export interface AppServices {
   limits: AppLimits;
   notifier: AdminNotifier;
   events: EventBus;
+  /** Null when the AI is off. */
+  resolution: ResolutionQueue | null;
 }

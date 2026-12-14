@@ -263,15 +263,20 @@ esito:
 4. **AI** (§6), con i candidati del passo 3 nel prompt.
 5. Se l'AI non è disponibile, fuori quota o risponde male →
    `resolution = failed`: l'item resta visibile col suo `raw_text` in
-   `other` e l'utente può strutturarlo a mano. Un job riprova i `failed`
-   recenti quando l'AI torna disponibile.
+   `other` e l'utente può strutturarlo a mano. Un job (ogni 15 min) riprova i
+   `failed` creati nelle ultime `AI_RETRY_WINDOW_HOURS` (24 h) finché
+   `list_items.ai_attempts` è sotto `MAX_AI_ATTEMPTS` (3). Un testo senza nulla
+   da leggere (solo punteggiatura) non va all'AI e non viene riprovato.
 
 I passi 1–3 avvengono nella stessa transazione della creazione; il passo 4 è
 **asincrono**: la mutazione risponde subito, la risoluzione avviene in una
 coda in-process e al termine emette `item.upserted`. Al riavvio del server gli
 item `pending` vengono rimessi in coda. Quando la coda contiene più item
 pending dello stesso tenant (tipico dopo un flush offline), vengono risolti in
-**un'unica chiamata AI**.
+**un'unica chiamata AI** (al più `MAX_AI_BATCH` item per chiamata). Prima della
+chiamata la coda rifà i passi 1–3: un alias imparato nel frattempo la evita.
+Una correzione dell'utente arrivata durante la chiamata vince: la risposta
+dell'AI si applica solo agli item ancora `pending`.
 
 Quantità e unità del parser locale vincono su quelle dell'AI; l'AI le
 riempie solo se il parser non le ha trovate.
@@ -352,8 +357,14 @@ limiti. Qualsiasi violazione → `failed` per quell'item, non per il batch.
 
 ### 6.3 Protezioni
 
-- Quota giornaliera per tenant (`MAX_AI_RESOLUTIONS_PER_TENANT_PER_DAY`) e
-  timeout breve sulla chiamata.
+- Quota giornaliera per tenant (`MAX_AI_RESOLUTIONS_PER_TENANT_PER_DAY`),
+  contata in `ai_usage (tenant_id, day)` così che un deploy non la azzeri;
+  riservata con un upsert condizionale prima della chiamata. Oltre quota gli
+  item finiscono `failed` senza consumare tentativi. Timeout breve
+  (`AI_TIMEOUT_MS`) sulla chiamata.
+- Ai provider gli id dei candidati arrivano come riferimenti locali (`p1`,
+  `p2`…): nessun id del database esce dal server, e un id inventato si
+  riconosce subito.
 - Testo inviato limitato a `MAX_NAME_LENGTH`; nessun dato utente oltre al testo
   degli item e ai nomi dei prodotti candidati.
 - Log della chiamata (durata, esito, token se forniti) senza il contenuto.
