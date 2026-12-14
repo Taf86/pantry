@@ -497,7 +497,8 @@ verso la dispensa potrà leggere gli item spuntati prima di eliminarli.
 | `shopping.interrupt({ sessionId })` | Manage | **no** | termina la sessione di un altro |
 | `shopping.heartbeat({ sessionIds })` | Shop | — | best effort |
 | `shopping.end({ sessionId })` | titolare | coda | idempotente; elimina gli spuntati |
-| `shopping.mine` | auth | — | stato delle proprie sessioni |
+| `shopping.mine({ sessionIds? })` | auth | — | proprie sessioni aperte, più quelle chieste in qualunque stato (§7.5) |
+| `shopping.active({ listId })` | Read | — | chi sta facendo la spesa sulla lista |
 
 Tutte le mutazioni portano `mutationId` (dedup esistente) e `tenantId` è
 sempre ricavato dalla sessione utente, mai opzionale.

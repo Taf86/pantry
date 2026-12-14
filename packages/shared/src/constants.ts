@@ -149,3 +149,15 @@ export const pantryRoom = (pantryId: string): string => `pantry:${pantryId}`;
 
 export const MAX_LISTS_PER_USER = 50;
 export const MAX_LIST_MEMBERS = 20;
+
+/**
+ * A shopping session nothing has heard from for this long expires and frees
+ * its list. Long on purpose: a supermarket without signal is the normal case.
+ */
+export const SHOPPING_SESSION_IDLE_HOURS = 4;
+/** Retention of ended shopping sessions, counted from their end. */
+export const SHOPPING_SESSION_RETENTION_DAYS = 30;
+/** How often an open shopping session pings the server while online. */
+export const SHOPPING_HEARTBEAT_MS = 2 * 60_000;
+/** Most lists a single claim may take at once. */
+export const MAX_LISTS_PER_CLAIM = 10;

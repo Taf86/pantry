@@ -5,6 +5,7 @@ import { createDatabase } from "./db/client.js";
 import { runMigrations } from "./db/migrate.js";
 import { startAiRetryJob } from "./jobs/ai-retry.js";
 import { startCleanupJob } from "./jobs/cleanup.js";
+import { startShoppingExpiryJob } from "./jobs/shopping-expiry.js";
 import { createLogger } from "./logger.js";
 import { createChatResolver } from "./services/ai/resolver.js";
 import { createResolutionQueue } from "./services/items/resolution-queue.js";
@@ -56,6 +57,7 @@ const main = async (): Promise<void> => {
   services.events = realtime.bus;
 
   const stopCleanup = startCleanupJob(db, logger);
+  const stopShoppingExpiry = startShoppingExpiryJob(services, logger);
   const resolution = services.resolution;
   const stopAiRetry = resolution
     ? startAiRetryJob(resolution, logger)
@@ -84,6 +86,7 @@ const main = async (): Promise<void> => {
       logger.info({ signal }, "Shutting down.");
       await stopCleanup();
       stopAiRetry();
+      stopShoppingExpiry();
       await resolution?.stop();
       await notifier.stop();
       limits.stop();

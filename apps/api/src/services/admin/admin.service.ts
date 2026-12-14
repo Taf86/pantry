@@ -28,6 +28,11 @@ import {
 } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { TRPCError } from "@trpc/server";
+import {
+  publishClosed,
+  revokeSessionsTx,
+  type ClosedSession,
+} from "../shopping/shopping.service.js";
 import { randomUUID } from "node:crypto";
 import { issueInviteTx } from "./invites.service.js";
 import { requireTenant } from "../tenants/tenants.service.js";
@@ -124,7 +129,7 @@ export const editUser = async (
     });
   }
 
-  await deps.db.transaction(async (tx) => {
+  const revoked = await deps.db.transaction(async (tx) => {
     if (email !== target.email) {
       const [existing] = await tx
         .select({ id: users.id })
@@ -145,11 +150,12 @@ export const editUser = async (
       .set({ email, displayName, role, status, updatedAt: new Date() })
       .where(eq(users.id, userId));
 
-    if (status !== "active") {
-      await tx.delete(sessions).where(eq(sessions.userId, userId));
-    }
+    if (status === "active") return [];
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    return revokeSessionsTx(tx, userId, actorId);
   });
 
+  publishRevoked(deps, revoked);
   if (status !== "active") deps.events?.disconnectUser(userId);
   return requireUser(deps, userId);
 };
@@ -179,17 +185,18 @@ export const setStatus = async (
     });
   }
 
-  await deps.db.transaction(async (tx) => {
+  const revoked = await deps.db.transaction(async (tx) => {
     await tx
       .update(users)
       .set({ status, updatedAt: new Date() })
       .where(eq(users.id, userId));
 
-    if (status !== "active") {
-      await tx.delete(sessions).where(eq(sessions.userId, userId));
-    }
+    if (status === "active") return [];
+    await tx.delete(sessions).where(eq(sessions.userId, userId));
+    return revokeSessionsTx(tx, userId, actorId);
   });
 
+  publishRevoked(deps, revoked);
   if (status !== "active") deps.events?.disconnectUser(userId);
   return requireUser(deps, userId);
 };
@@ -218,15 +225,19 @@ export const deleteUser = async (
       message: "At least one admin must remain active",
     });
   }
-  await deps.db.transaction(async (tx) => {
+  const revoked = await deps.db.transaction(async (tx) => {
+    // Before the user goes: their open shopping sessions free their lists.
+    const closed = await revokeSessionsTx(tx, userId, actorId);
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     await tx.delete(accounts).where(eq(accounts.userId, userId));
     await tx
       .delete(invites)
       .where(or(eq(invites.userId, userId), eq(invites.createdBy, userId)));
     await tx.delete(users).where(eq(users.id, userId));
+    return closed;
   });
 
+  publishRevoked(deps, revoked);
   deps.events?.disconnectUser(userId);
   return target;
 };
@@ -285,8 +296,12 @@ export const createUserTx = async (
 
 interface AdminDeps {
   db: Database;
-  events?: Pick<EventBus, "disconnectUser">;
+  events?: Pick<EventBus, "disconnectUser" | "publish">;
 }
+
+const publishRevoked = (deps: AdminDeps, closed: ClosedSession[]): void => {
+  if (deps.events) publishClosed({ events: deps.events }, closed);
+};
 
 const userSelection = {
   id: users.id,

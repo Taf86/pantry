@@ -41,3 +41,17 @@ export const requestQueuedNotification = (
   url: ADMIN_REQUESTS_PATH,
   tag: PUSH_TAG_REQUESTS,
 });
+
+export const SHOPPING_PATH = "/shopping";
+
+/** Told to the holder of a shopping session a manager ended. */
+export const sessionInterruptedNotification = (
+  sessionId: string,
+  by: string,
+  listName: string,
+): PushNotification => ({
+  title: "Pantry",
+  body: `${by} ha interrotto la tua spesa su «${listName}».`,
+  url: SHOPPING_PATH,
+  tag: `pantry-session-${sessionId}`,
+});

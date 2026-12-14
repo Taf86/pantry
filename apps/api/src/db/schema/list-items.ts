@@ -13,6 +13,7 @@ import {
 import { units } from "./catalog.js";
 import { lists } from "./lists.js";
 import { products } from "./products.js";
+import { shoppingSessions } from "./shopping-sessions.js";
 import { tenants } from "./tenants.js";
 import { users } from "./users.js";
 
@@ -36,6 +37,18 @@ export const listItems = pgTable(
     resolution: text("resolution", { enum: ItemResolutions }).notNull(),
     /** AI calls the item took part in: past `MAX_AI_ATTEMPTS` it is not retried. */
     aiAttempts: smallint("ai_attempts").notNull().default(0),
+    /**
+     * In the cart. A checked item exists only while the list has an open
+     * shopping session: any end of the session deletes it.
+     */
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    checkedBy: text("checked_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    checkedSessionId: text("checked_session_id").references(
+      () => shoppingSessions.id,
+      { onDelete: "set null" },
+    ),
     /** Null once its creator is deleted: the item stays on the list. */
     createdBy: text("created_by").references(() => users.id, {
       onDelete: "set null",
@@ -77,6 +90,13 @@ export const listItems = pgTable(
     check(
       "list_items_unit_quantity_check",
       sql`${table.unitCode} IS NULL OR ${table.quantity} IS NOT NULL`,
+    ),
+    index("idx_list_items_checked")
+      .on(table.listId)
+      .where(sql`${table.checkedAt} IS NOT NULL`),
+    check(
+      "list_items_checked_check",
+      sql`${table.checkedAt} IS NOT NULL OR (${table.checkedBy} IS NULL AND ${table.checkedSessionId} IS NULL)`,
     ),
     check(
       "list_items_resolution_product_check",

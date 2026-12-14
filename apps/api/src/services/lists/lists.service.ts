@@ -24,6 +24,10 @@ import type { EventBus } from "../../realtime/events.js";
 import { users } from "../../db/schema/users.js";
 import { claimMutation } from "./mutations.js";
 import { TRPCError } from "@trpc/server";
+import {
+  publishClosed,
+  revokeSessionsTx,
+} from "../shopping/shopping.service.js";
 import { lockList, requireListPermission } from "./membership.js";
 
 export const getLists = async (
@@ -254,8 +258,8 @@ export const setMember = async (
   actorId: string,
   input: SetMemberInput,
 ): Promise<ListMembers> => {
-  await deps.db.transaction(async (tx) => {
-    if (!(await claimMutation(tx, input.mutationId, actorId))) return;
+  const revoked = await deps.db.transaction(async (tx) => {
+    if (!(await claimMutation(tx, input.mutationId, actorId))) return [];
 
     const list = await lockList(tx, input.listId);
 
@@ -321,8 +325,13 @@ export const setMember = async (
         target: [listMembers.listId, listMembers.userId],
         set: { permissions: input.permissions },
       });
+
+    return can(input.permissions, Permission.Shop)
+      ? []
+      : revokeSessionsTx(tx, input.userId, actorId, input.listId);
   });
 
+  publishClosed(deps, revoked);
   deps.events.publish({
     type: "list.member.changed",
     listId: input.listId,
@@ -341,7 +350,7 @@ export const removeMember = async (
   const { listId, userId, mutationId } = input;
 
   const removed = await deps.db.transaction(async (tx) => {
-    if (!(await claimMutation(tx, mutationId, actorId))) return false;
+    if (!(await claimMutation(tx, mutationId, actorId))) return null;
 
     await lockList(tx, listId);
     const required = actorId === userId ? Permission.Read : Permission.Manage;
@@ -355,11 +364,13 @@ export const removeMember = async (
       .returning({ userId: listMembers.userId });
 
     await assertHasManager(tx, listId);
-    return gone.length > 0;
+    if (gone.length === 0) return null;
+    return revokeSessionsTx(tx, userId, actorId, listId);
   });
 
   if (!removed) return;
 
+  publishClosed(deps, removed);
   deps.events.publish({
     type: "list.member.changed",
     listId,

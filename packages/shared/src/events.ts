@@ -7,6 +7,10 @@ import {
 } from "./schemas/common.js";
 import { listItemSchema } from "./schemas/items.js";
 import { listSchema } from "./schemas/lists.js";
+import {
+  sessionEndReasonSchema,
+  shoppingSessionSchema,
+} from "./schemas/shopping.js";
 
 export const serverEventSchema = z.discriminatedUnion("type", [
   z.object({
@@ -46,13 +50,14 @@ export const serverEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("session.started"),
     listId: entityIdSchema,
-    // session: shoppingSessionSchema,
+    session: shoppingSessionSchema,
   }),
   z.object({
     type: z.literal("session.ended"),
     listId: entityIdSchema,
     sessionId: entityIdSchema,
-    // reason: z.enum(SessionEndReasons),
+    reason: sessionEndReasonSchema,
+    endedBy: userIdSchema.nullable(),
   }),
 ]);
 export type ServerEvent = z.infer<typeof serverEventSchema>;

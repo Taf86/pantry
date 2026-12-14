@@ -13,6 +13,7 @@ import {
   sweepStalePendingRequests,
 } from "../services/admin/requests.service.js";
 import { sweepStalePushSubscriptions } from "../services/push/push.service.js";
+import { sweepEndedSessions } from "../services/shopping/shopping.service.js";
 
 // const MS_PER_DAY = 86_400_000;
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -39,6 +40,8 @@ const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
 
   const stalePushSubscriptions = await sweepStalePushSubscriptions(db);
 
+  const shoppingSessions = await sweepEndedSessions(db);
+
   const staleAiUsage = await db
     .delete(aiUsage)
     .where(
@@ -58,6 +61,7 @@ const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
       expiredRequests,
       pushSubscriptions: stalePushSubscriptions,
       aiUsage: staleAiUsage.length,
+      shoppingSessions,
     },
     "Cleanup completed.",
   );

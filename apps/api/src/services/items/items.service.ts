@@ -34,8 +34,8 @@ export interface ItemDeps {
 }
 
 /**
- * The items of a list as shown: by category in aisle order, items without a
- * product under "other", then by name.
+ * The items of a list as shown: unchecked first, then by category in aisle
+ * order, items without a product under "other", then by name.
  */
 export const getItems = async (
   deps: ItemDeps,
@@ -383,6 +383,8 @@ export const selectItems = async (
       unitCode: listItems.unitCode,
       note: listItems.note,
       resolution: listItems.resolution,
+      checkedAt: listItems.checkedAt,
+      checkedBy: listItems.checkedBy,
       createdBy: listItems.createdBy,
       createdAt: listItems.createdAt,
       updatedAt: listItems.updatedAt,
@@ -398,6 +400,7 @@ export const selectItems = async (
     .leftJoin(categories, eq(categories.code, products.categoryCode))
     .where(where)
     .orderBy(
+      sql`${listItems.checkedAt} IS NOT NULL`,
       sql`coalesce(${categories.sortOrder}, ${OTHER_SORT_ORDER})`,
       sql`lower(coalesce(${products.name}, ${listItems.rawText}))`,
       asc(listItems.createdAt),

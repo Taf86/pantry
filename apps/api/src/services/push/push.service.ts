@@ -125,6 +125,37 @@ export const notifyAdmins = async (
       and(eq(users.role, UserRole.admin), eq(users.status, UserStatus.active)),
     );
 
+  await deliver(deps, vapid, targets, notification);
+};
+
+/** Sends to every device of the user, if push is configured. */
+export const notifyUser = async (
+  deps: PushDeps,
+  userId: string,
+  notification: PushNotification,
+): Promise<void> => {
+  const vapid = deps.config.push;
+  if (!vapid) return;
+
+  const targets = await deps.db
+    .select({
+      endpoint: pushSubscriptions.endpoint,
+      p256dh: pushSubscriptions.p256dh,
+      auth: pushSubscriptions.auth,
+    })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.userId, userId));
+
+  await deliver(deps, vapid, targets, notification);
+};
+
+/** Drops the subscriptions the push service reports as gone. */
+const deliver = async (
+  deps: PushDeps,
+  vapid: NonNullable<AppConfig["push"]>,
+  targets: Array<{ endpoint: string; p256dh: string; auth: string }>,
+  notification: PushNotification,
+): Promise<void> => {
   if (targets.length === 0) return;
 
   const send = deps.send ?? sendWebPush;

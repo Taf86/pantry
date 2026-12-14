@@ -86,6 +86,8 @@ export const listItemSchema = z.object({
   unitCode: unitCodeSchema.nullable(),
   note: z.string().nullable(),
   resolution: itemResolutionSchema,
+  checkedAt: z.string().nullable(),
+  checkedBy: userIdSchema.nullable(),
   createdBy: userIdSchema.nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -99,6 +101,13 @@ export type ListItem = {
   unitCode: UnitCode | null;
   note: string | null;
   resolution: ItemResolution;
+  /**
+   * Set while the item is in the cart of the list's shopping session: a
+   * checked item lives only as long as that session (docs/list-items.md §4.3).
+   */
+  checkedAt: string | null;
+  /** Null once that user is deleted. */
+  checkedBy: string | null;
   /** Null once its creator is deleted. */
   createdBy: string | null;
   createdAt: string;

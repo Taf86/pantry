@@ -1,4 +1,5 @@
 import {
+  checkItemInputSchema,
   createItemsInputSchema,
   deleteItemInputSchema,
   listIdInputSchema,
@@ -11,6 +12,7 @@ import {
   getItems,
   updateItem,
 } from "../../services/items/items.service.js";
+import { setItemChecked } from "../../services/shopping/shopping.service.js";
 import { authedProcedure, router } from "../trpc.js";
 
 export const itemsRouter = router({
@@ -29,4 +31,16 @@ export const itemsRouter = router({
   delete: authedProcedure
     .input(deleteItemInputSchema)
     .mutation(({ ctx, input }) => deleteItem(ctx, ctx.user.id, input)),
+
+  check: authedProcedure
+    .input(checkItemInputSchema)
+    .mutation(({ ctx, input }) =>
+      setItemChecked(ctx, ctx.user.id, input, true),
+    ),
+
+  uncheck: authedProcedure
+    .input(checkItemInputSchema)
+    .mutation(({ ctx, input }) =>
+      setItemChecked(ctx, ctx.user.id, input, false),
+    ),
 });

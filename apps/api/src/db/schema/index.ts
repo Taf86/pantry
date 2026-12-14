@@ -11,6 +11,7 @@ export * from "./products.js";
 export * from "./push-subscriptions.js";
 export * from "./requests.js";
 export * from "./sessions.js";
+export * from "./shopping-sessions.js";
 export * from "./tenants.js";
 export * from "./users.js";
 export * from "./verifications.js";

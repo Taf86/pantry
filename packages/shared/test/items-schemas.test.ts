@@ -154,6 +154,8 @@ describe("item.upserted event", () => {
         unitCode: "kg",
         note: null,
         resolution: "resolved",
+        checkedAt: null,
+        checkedBy: null,
         createdBy: "anna",
         createdAt: "2026-12-09T10:00:00.000Z",
         updatedAt: "2026-12-09T10:00:00.000Z",

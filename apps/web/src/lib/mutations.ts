@@ -237,6 +237,8 @@ export const optimisticItem = (
     unitCode: parsed ? (parsed.unitCode ?? null) : (item.unitCode ?? null),
     note: item.note ?? null,
     resolution: picked ? "resolved" : "pending",
+    checkedAt: null,
+    checkedBy: null,
     createdBy,
     createdAt: now,
     updatedAt: now,

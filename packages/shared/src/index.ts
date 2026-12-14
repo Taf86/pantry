@@ -6,6 +6,7 @@ export * from "./schemas/lists.js";
 export * from "./schemas/products.js";
 export * from "./schemas/push.js";
 export * from "./schemas/requests.js";
+export * from "./schemas/shopping.js";
 export * from "./schemas/tenants.js";
 export * from "./catalog.js";
 export * from "./constants.js";
