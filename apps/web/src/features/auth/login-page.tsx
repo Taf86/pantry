@@ -54,7 +54,7 @@ export default function LoginPage() {
     }
 
     await client.invalidateQueries({ queryKey: keys.me() });
-    void navigate("/lists", { replace: true });
+    void navigate("/", { replace: true });
   };
 
   const formSchema = z.object({

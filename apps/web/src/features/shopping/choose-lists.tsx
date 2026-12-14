@@ -175,6 +175,7 @@ export default function ChooseLists({
         open={open}
         onOpenChange={setOpen}
         lists={chosen}
+        counts={toBuy}
         mode="start"
         onClaimed={onClaimed}
       />

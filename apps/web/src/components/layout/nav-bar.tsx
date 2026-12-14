@@ -15,7 +15,7 @@ import {
 import { Button } from "../ui/button";
 import {
   LogOutIcon,
-  PackagePlusIcon,
+  // PackagePlusIcon,
   PlusIcon,
   ShoppingCartIcon,
   type LucideProps,
@@ -64,7 +64,7 @@ const adminPageNavItems = [
 const homeNavItems = [
   { to: "/lists", key: "feature.navBar.link.lists" },
   { to: "/shopping", key: "feature.navBar.link.shopping" },
-  { to: "/pantries", key: "feature.navBar.link.pantries" },
+  // { to: "/pantries", key: "feature.navBar.link.pantries" },
 ] as const satisfies NavItem[];
 
 const toAdminNavItems = [
@@ -94,11 +94,11 @@ const quickActions = [
     icon: ShoppingCartIcon,
     key: "feature.navBar.quickAction.shop",
   },
-  {
-    id: "stock",
-    icon: PackagePlusIcon,
-    key: "feature.navBar.quickAction.stock",
-  },
+  // {
+  //   id: "stock",
+  //   icon: PackagePlusIcon,
+  //   key: "feature.navBar.quickAction.stock",
+  // },
 ] as const satisfies {
   id: string;
   icon: ForwardRefExoticComponent<

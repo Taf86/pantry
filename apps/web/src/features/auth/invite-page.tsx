@@ -105,7 +105,7 @@ function Form({ invite, token }: { invite: InvitePreview; token: string }) {
         return;
       }
       await client.invalidateQueries({ queryKey: keys.me() });
-      void navigate("/lists", { replace: true });
+      void navigate("/", { replace: true });
     },
     onError: (cause) => setError(errorMessage(cause)),
   });

@@ -4,7 +4,7 @@ import { Navigate, Outlet } from "react-router-dom";
 
 export default function RequireAdmin() {
   const user = useRequireAuth();
-  if (user?.role !== UserRole.admin) return <Navigate to="/lists" replace />;
+  if (user?.role !== UserRole.admin) return <Navigate to="/" replace />;
 
   return <Outlet />;
 }

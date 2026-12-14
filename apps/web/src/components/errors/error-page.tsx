@@ -27,7 +27,7 @@ export default function ErrorPage({
         <Button
           variant="link"
           nativeButton={false}
-          render={<Link to="/lists" />}
+          render={<Link to="/" />}
         >
           {t("feature.notFound.home")}
         </Button>
