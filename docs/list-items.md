@@ -341,9 +341,12 @@ Note sui free tier, da tenere presenti:
 ### 6.2 Prompt
 
 - **System**: compito, elenco chiuso dei codici categoria e unità (dalle
-  costanti shared), regole ("se un candidato è lo stesso prodotto, usa il suo
-  id; non inventare id; nome canonico in italiano, singolare/plurale come in
-  uso comune, senza marca salvo sia essenziale; i contenitori — bottiglia,
+  costanti shared), regole ("marca e varianti scritte dall'utente fanno parte
+  del prodotto e non si tolgono mai — `Biscotti`, `Biscotti Galbusera` e
+  `Biscotti integrali Galbusera` sono tre prodotti diversi; se un candidato è
+  lo stesso prodotto, stessa marca e stesse varianti incluse, usa il suo id;
+  non inventare id; nome canonico in italiano, singolare/plurale come in uso
+  comune, con la marca indicata dall'utente e senza aggiungerne; i contenitori — bottiglia,
   confezione, lattina… — si contano in `pc` e restano nel nome solo se
   essenziali a identificare il prodotto").
 - **User**: per ogni item da risolvere `{ ref, text, quantity?, unit? }` e i

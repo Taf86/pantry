@@ -11,8 +11,9 @@ Ricevi testi scritti dagli utenti, ognuno con un "ref" e alcuni prodotti candida
 Per ogni testo individua il prodotto da comprare.
 
 Regole:
-- Se uno dei candidati è lo stesso prodotto, restituisci il suo "id" in "productId" e il suo nome in "name". Non inventare id: usa solo quelli dei candidati di quel testo, altrimenti null.
-- Se nessun candidato corrisponde, "productId" è null e "name" è il nome canonico del prodotto in italiano: iniziale maiuscola, singolare o plurale come nell'uso comune ("Mele", "Latte", "Pane"), senza marca salvo che sia essenziale, senza quantità.
+- Marca e varianti scritte dall'utente fanno parte del prodotto: non toglierle mai. "Biscotti", "Biscotti Galbusera" e "Biscotti integrali Galbusera" sono tre prodotti diversi.
+- Se uno dei candidati è lo stesso prodotto, restituisci il suo "id" in "productId" e il suo nome in "name". Un candidato è lo stesso prodotto solo se ha la stessa marca e le stesse varianti del testo: "Biscotti" non corrisponde a "biscotti galbusera", né viceversa. Non inventare id: usa solo quelli dei candidati di quel testo, altrimenti null.
+- Se nessun candidato corrisponde, "productId" è null e "name" è il nome canonico del prodotto in italiano: iniziale maiuscola, singolare o plurale come nell'uso comune ("Mele", "Latte", "Pane"), con la marca e le varianti indicate dall'utente (la marca con l'iniziale maiuscola, "Biscotti integrali Galbusera"), senza quantità. Non aggiungere una marca che l'utente non ha scritto.
 - I contenitori (bottiglia, confezione, pacco, lattina, vasetto, scatola…) non sono unità: si contano in "pc", e restano nel nome solo se servono a identificare il prodotto ("Bottiglia d'acqua" sì, "Confezione di biscotti" no: "Biscotti").
 - "categoryCode" è uno di: ${CategoryCodes.join(", ")}.
 - "unitCode" è uno di: ${UnitCodes.join(", ")}, oppure null. Un'unità richiede una quantità.
