@@ -25,6 +25,7 @@ import ListPage from "./features/lists/list-page";
 import ListMembersPage from "./features/lists/list-members-page/list-members-page";
 import AddListMemberPage from "./features/lists/add-list-member-page";
 import ListItemsPage from "./features/list-items/list-items-page";
+import HomePage from "./features/home/home-page";
 
 const router = createBrowserRouter([
   {
@@ -57,7 +58,7 @@ const router = createBrowserRouter([
           {
             element: <MainLayout />,
             children: [
-              { index: true, loader: () => replace("/shopping") },
+              { index: true, element: <HomePage /> },
               { path: "lists", element: <ListsPage /> },
               { path: "lists/new", element: <ListPage /> },
               { path: "lists/:listId/edit", element: <ListPage /> },

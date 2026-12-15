@@ -32,8 +32,8 @@ describe("writable lists", () => {
     expect(listItemsPath([viewer, editor, owner])).toBe("/list-items/editor");
   });
 
-  it("opens the list choice when no list is writable or loaded", () => {
-    expect(listItemsPath([viewer, shopper])).toBe("/list-items");
-    expect(listItemsPath(undefined)).toBe("/list-items");
+  it("opens the lists page when no list is writable or loaded", () => {
+    expect(listItemsPath([viewer, shopper])).toBe("/lists");
+    expect(listItemsPath(undefined)).toBe("/lists");
   });
 });
