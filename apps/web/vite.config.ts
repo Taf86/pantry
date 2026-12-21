@@ -63,7 +63,7 @@ export default defineConfig({
         importScripts: ["/push-sw.js"],
         globIgnores: ["push-sw.js"],
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api/, /^\/socket\.io/],
+        navigateFallbackDenylist: [/^\/api/, /^\/ws\//],
         runtimeCaching: [
           {
             urlPattern: ({ url, sameOrigin }) =>
