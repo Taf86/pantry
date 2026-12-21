@@ -65,6 +65,9 @@ export default function ShoppingPage() {
   }
 
   const open = sessions.data ?? [];
+  // Once on the trip the quick action is spent: ending it must not reopen
+  // the confirmation when the chooser comes back.
+  if (open.length > 0 && !quickClaim && quickKey !== null) setQuickKey(null);
   const notices = (
     <ShoppingNotices
       held={held}
