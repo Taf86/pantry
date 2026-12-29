@@ -148,6 +148,7 @@ function FilterField<TData>({
             id={id}
             value={typeof value === "string" ? value : ""}
             placeholder={field.filter.placeholder}
+            autoComplete="off"
             onChange={(event) => onChange(event.target.value)}
           />
         </>

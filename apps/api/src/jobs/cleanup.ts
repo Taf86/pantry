@@ -1,48 +1,31 @@
 import { AI_USAGE_RETENTION_DAYS } from "@pantry/shared";
 import { lt, sql } from "drizzle-orm";
-// import { APPLIED_MUTATION_TTL_DAYS } from "@pantry/shared";
 import type { Logger } from "pino";
 
 import type { Database } from "../db/client.js";
 import { aiUsage } from "../db/schema/ai-usage.js";
 import { sessions } from "../db/schema/sessions.js";
-// import { appliedMutations } from "../db/schema/support.js";
 import { sweepStaleInvites } from "../services/admin/invites.service.js";
 import {
   sweepDecidedRequests,
   sweepStalePendingRequests,
 } from "../services/admin/requests.service.js";
+import { sweepAppliedMutations } from "../services/lists/mutations.js";
 import { sweepStalePushSubscriptions } from "../services/push/push.service.js";
 import { sweepEndedSessions } from "../services/shopping/shopping.service.js";
 
-// const MS_PER_DAY = 86_400_000;
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
-  // const mutationCutoff = new Date(
-  //   Date.now() - APPLIED_MUTATION_TTL_DAYS * MS_PER_DAY,
-  // );
-
-  // const staleMutations = await db
-  //   .delete(appliedMutations)
-  //   .where(lt(appliedMutations.appliedAt, mutationCutoff))
-  //   .returning({ id: appliedMutations.id });
-
-  const expiredSessions = await db
+const sweepExpiredSessions = async (db: Database): Promise<number> => {
+  const expired = await db
     .delete(sessions)
     .where(lt(sessions.expiresAt, new Date()))
     .returning({ id: sessions.id });
+  return expired.length;
+};
 
-  const staleInvites = await sweepStaleInvites(db);
-
-  const expiredRequests = await sweepStalePendingRequests(db);
-  const decidedRequests = await sweepDecidedRequests(db);
-
-  const stalePushSubscriptions = await sweepStalePushSubscriptions(db);
-
-  const shoppingSessions = await sweepEndedSessions(db);
-
-  const staleAiUsage = await db
+const sweepStaleAiUsage = async (db: Database): Promise<number> => {
+  const stale = await db
     .delete(aiUsage)
     .where(
       lt(
@@ -51,20 +34,40 @@ const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
       ),
     )
     .returning({ tenantId: aiUsage.tenantId });
+  return stale.length;
+};
 
-  logger.info(
-    {
-      // mutations: staleMutations.length,
-      sessions: expiredSessions.length,
-      invites: staleInvites,
-      requests: decidedRequests,
-      expiredRequests,
-      pushSubscriptions: stalePushSubscriptions,
-      aiUsage: staleAiUsage.length,
-      shoppingSessions,
-    },
-    "Cleanup completed.",
-  );
+/** Run in this order, each under the name its count is logged with. */
+const SWEEPS: [name: string, sweep: (db: Database) => Promise<number>][] = [
+  ["mutations", sweepAppliedMutations],
+  ["sessions", sweepExpiredSessions],
+  ["invites", sweepStaleInvites],
+  ["expiredRequests", sweepStalePendingRequests],
+  ["requests", sweepDecidedRequests],
+  ["pushSubscriptions", sweepStalePushSubscriptions],
+  ["shoppingSessions", sweepEndedSessions],
+  ["aiUsage", sweepStaleAiUsage],
+];
+
+/** A sweep that fails is logged and skipped: the others still run. */
+const runCleanup = async (db: Database, logger: Logger): Promise<void> => {
+  const swept: Record<string, number> = {};
+  const failed: string[] = [];
+
+  for (const [name, sweep] of SWEEPS) {
+    try {
+      swept[name] = await sweep(db);
+    } catch (error) {
+      failed.push(name);
+      logger.error({ error, sweep: name }, "Cleanup sweep failed.");
+    }
+  }
+
+  if (failed.length > 0) {
+    logger.warn({ ...swept, failed }, "Cleanup completed with failures.");
+  } else {
+    logger.info(swept, "Cleanup completed.");
+  }
 };
 
 const withTimeout = async (

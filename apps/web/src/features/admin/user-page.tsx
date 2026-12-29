@@ -83,7 +83,7 @@ export default function UserPage() {
 
   const formSchema = z.object({
     displayName: requiredString(t).max(MAX_NAME_LENGTH),
-    email: z.email(),
+    email: z.string().trim().pipe(z.email()),
     role: userRoleSchema,
     status: userStatusSchema,
     tenantId: z.string().min(1, t("feature.tenants.required")),
@@ -234,6 +234,7 @@ export default function UserPage() {
                     id={field.name}
                     aria-invalid={invalid}
                     autoComplete="off"
+                    enterKeyHint="next"
                     disabled={locked}
                   />
                 )}

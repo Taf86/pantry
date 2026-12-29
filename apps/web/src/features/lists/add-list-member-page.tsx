@@ -93,7 +93,7 @@ function AddMember({ list }: { list: ListMembers }) {
   const errorMessage = useErrorMessage(apiErrorMessage);
 
   const formSchema = z.object({
-    email: z.email(),
+    email: z.string().trim().pipe(z.email()),
     role: z.enum(ROLE_NAMES),
   });
   type Values = z.infer<typeof formSchema>;

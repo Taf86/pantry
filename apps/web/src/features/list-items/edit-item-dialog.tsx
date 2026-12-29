@@ -231,6 +231,7 @@ export default function EditItemDialog({
                   id={field.name}
                   aria-invalid={invalid}
                   autoComplete="off"
+                  enterKeyHint="next"
                 />
               )}
             </FormField>
@@ -279,6 +280,7 @@ export default function EditItemDialog({
                     aria-invalid={invalid}
                     inputMode="decimal"
                     autoComplete="off"
+                    enterKeyHint="next"
                   />
                 )}
               </FormField>
