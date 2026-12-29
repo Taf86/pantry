@@ -33,12 +33,8 @@ export default function RecentSessionsPage() {
   return (
     <div className="flex flex-col gap-4">
       <ShoppingNotices />
-      <div className="flex gap-2">
-        <Button
-          className="flex-1 sm:flex-none"
-          nativeButton={false}
-          render={<Link to="/shopping/trip" />}
-        >
+      <div className="flex justify-end gap-2">
+        <Button nativeButton={false} render={<Link to="/shopping/trip" />}>
           <ShoppingCartIcon data-icon="inline-start" />
           {shopping
             ? t("feature.shopping.history.continue")
