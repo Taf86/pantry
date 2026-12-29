@@ -22,8 +22,7 @@ export interface ShoppingLocationState {
 
 /**
  * The shopping mode: the lists to take on (S1) until the user has open
- * sessions, then the trip itself (S3). One route, so the push about an
- * interrupted session always lands where its notice is.
+ * sessions, then the trip itself (S3).
  */
 export default function ShoppingPage() {
   const { t } = useTranslation();

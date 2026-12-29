@@ -19,6 +19,11 @@ export const keys = {
   /** Own sessions ended by others, until the user dismisses the notice. */
   shoppingNotices: () => ["shopping", "notices"] as const,
 
+  /** Ended sessions with their purchases; also the prefix of each detail. */
+  shoppingRecent: () => ["shopping", "recent"] as const,
+  shoppingRecentSession: (sessionId: string) =>
+    ["shopping", "recent", sessionId] as const,
+
   adminTenants: () => ["admin", "tenants"] as const,
 
   adminUsers: () => ["admin", "users"] as const,

@@ -45,6 +45,7 @@ export const shoppingSessions = pgTable(
     uniqueIndex("shopping_sessions_active_list_unique")
       .on(table.listId)
       .where(sql`${table.endedAt} IS NULL`),
+    index("idx_shopping_sessions_list").on(table.listId),
     index("idx_shopping_sessions_user").on(table.userId),
     index("idx_shopping_sessions_idle")
       .on(table.lastSeenAt)

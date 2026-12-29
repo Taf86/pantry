@@ -16,7 +16,7 @@ import {
   type UpdateListInput,
   type UserRef,
 } from "@pantry/shared";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import type { Database, Executor } from "../../db/client.js";
 import { listMembers } from "../../db/schema/list-members.js";
 import { lists } from "../../db/schema/lists.js";
@@ -29,7 +29,12 @@ import {
   publishClosed,
   revokeSessionsTx,
 } from "../shopping/shopping.service.js";
-import { lockList, requireListPermission } from "./membership.js";
+import {
+  asMember,
+  lockList,
+  memberCan,
+  requireListPermission,
+} from "./membership.js";
 
 export const getLists = async (
   deps: ListDeps,
@@ -454,12 +459,6 @@ const listSummarySelection = {
   createdByDisplayName: users.displayName,
   permissions: listMembers.permissions,
 };
-const asMember = (userId: string) =>
-  and(eq(listMembers.listId, lists.id), eq(listMembers.userId, userId));
-
-const memberCan = (required: number) =>
-  sql`(${listMembers.permissions} & ${required}) = ${required}`;
-
 const assertHasManager = async (
   tx: Executor,
   listId: string,

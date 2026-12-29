@@ -155,7 +155,10 @@ export const MAX_LIST_MEMBERS = 20;
  * its list. Long on purpose: a supermarket without signal is the normal case.
  */
 export const SHOPPING_SESSION_IDLE_HOURS = 4;
-/** Retention of ended shopping sessions, counted from their end. */
+/**
+ * Retention of ended shopping sessions, and of what they bought, counted from
+ * their end.
+ */
 export const SHOPPING_SESSION_RETENTION_DAYS = 30;
 /** How often an open shopping session pings the server while online. */
 export const SHOPPING_HEARTBEAT_MS = 2 * 60_000;

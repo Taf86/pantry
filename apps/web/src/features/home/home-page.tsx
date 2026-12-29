@@ -18,7 +18,7 @@ export default function HomePage() {
     return <Loader />;
   }
   if ((sessions.data ?? []).length > 0) {
-    return <Navigate to="/shopping" replace />;
+    return <Navigate to="/shopping/trip" replace />;
   }
 
   if (lists.isPending && lists.fetchStatus === "fetching") return <Loader />;

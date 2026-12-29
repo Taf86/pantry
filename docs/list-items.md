@@ -41,9 +41,9 @@ Valutate e **non** introdotte ora:
 
 - **Ordine delle categorie per supermercato/tenant**: non previsto. L'ordine
   è unico per tutti ed è il `sort_order` seedato.
-- **Storico acquisti**: per i suggerimenti bastano `use_count`/`last_used_at`
-  sul prodotto. Uno storico vero servirà al "ponte" verso la dispensa; si
-  aggancia alla chiusura della sessione (§7.3) senza toccare il resto.
+- **Storico acquisti per i suggerimenti**: bastano `use_count`/`last_used_at`
+  sul prodotto. Lo storico consultabile dall'utente è stato aggiunto dopo:
+  `purchased_items`, descritto in `docs/shopping-history.md`.
 - **Cache AI globale (cross-tenant)**: risparmierebbe quota, ma fa uscire il
   testo di un tenant dal suo perimetro. Per ora l'alias è per tenant.
 - **Sessione multi-lista come entità unica**: un utente può prendere in carico
@@ -183,8 +183,8 @@ Note:
   "già nel carrello" senza proporre nulla. Il server non fonde in automatico.
 - **Invariante**: un item spuntato esiste solo finché sulla lista c'è una
   sessione attiva. Qualsiasi chiusura di sessione elimina gli item spuntati
-  (§7.3); non esiste archivio, lo storico utile è nel catalogo
-  (`products`, `product_aliases`, `use_count`, `last_*`).
+  (§7.3), dopo averli copiati in `purchased_items`
+  (`docs/shopping-history.md`).
 - Aggiornare o eliminare un item che non esiste più è un **no-op
   silenzioso**, non un errore: succede quando una mutazione offline arriva
   dopo che una chiusura di sessione ha eliminato l'item.
@@ -208,7 +208,8 @@ dispositivo dello stesso utente può usarla.
 Vincolo cardine: **unique parziale su `list_id` where `ended_at is null`**. È
 la garanzia ultima di "un solo acquirente per lista", indipendente da qualsiasi
 logica applicativa o race. Le sessioni chiuse si cancellano dopo
-`SHOPPING_SESSION_RETENTION_DAYS` (job di cleanup esistente).
+`SHOPPING_SESSION_RETENTION_DAYS` (job di cleanup esistente), e con loro, in
+cascata, i `purchased_items`.
 
 ## 5. Inserimento rapido
 
@@ -408,7 +409,7 @@ server:
 | Stato della sessione indicata | Spunta | Despunta |
 |---|---|---|
 | attiva, dell'utente | segna l'item spuntato | toglie la spunta |
-| chiusa (qualsiasi motivo), dell'utente | **elimina l'item** | no-op (l'item è già stato eliminato) |
+| chiusa (qualsiasi motivo), dell'utente | **registra l'acquisto ed elimina l'item** | no-op (l'item è già stato eliminato) |
 | di un altro utente | rifiutata | rifiutata |
 
 In ogni caso l'utente deve essere ancora membro della lista con `Shop`;
@@ -416,8 +417,8 @@ altrimenti la mutazione viene scartata senza errore (il client non può farci
 nulla).
 
 La spunta tardiva registra un fatto avvenuto (il prodotto è nel carrello),
-quindi non si rifiuta: si applica direttamente l'effetto della chiusura,
-cioè l'eliminazione.
+quindi non si rifiuta: si applica direttamente l'effetto della chiusura:
+l'item è registrato tra gli acquisti di quella sessione ed eliminato.
 
 **Caso limite accettato**: il titolare offline spunta e poi despunta un item
 mentre la sessione viene chiusa. Al ritorno online la spunta elimina l'item e
@@ -437,7 +438,8 @@ nella stessa transazione:
 
 1. chiude la sessione (`ended_at`, `end_reason`, `ended_by`);
 2. elimina **tutti** gli item spuntati della lista (al più quelli della
-   sessione stessa, per l'invariante di §4.3);
+   sessione stessa, per l'invariante di §4.3) e li registra in
+   `purchased_items`;
 3. emette `session.ended` e `item.deleted` per gli item eliminati.
 
 Gli item non spuntati restano nella lista per la prossima volta.
@@ -480,7 +482,7 @@ Al riconnettersi il client:
 3. riscarica gli item della lista: quelli eliminati dalla chiusura spariscono.
 
 La chiusura della sessione (§7.3) è il punto in cui in futuro il "ponte"
-verso la dispensa potrà leggere gli item spuntati prima di eliminarli.
+verso la dispensa potrà leggere gli item acquistati.
 
 ## 8. API ed eventi
 
@@ -558,9 +560,10 @@ Decise:
 
 - **Provider AI**: Groq come primario, Gemini come riserva, entrambi via
   endpoint OpenAI-compatible e configurati in env (§6.1).
-- **Fine spesa**: niente archivio. Qualsiasi chiusura di sessione elimina gli
-  item spuntati; una spunta arrivata su una sessione già chiusa elimina
-  l'item. Rilascio e completamento sono un'unica operazione
+- **Fine spesa**: qualsiasi chiusura di sessione elimina gli item spuntati; una
+  spunta arrivata su una sessione già chiusa elimina l'item. La decisione
+  iniziale "niente archivio" è superata: gli item eliminati così restano 30
+  giorni in `purchased_items` (`docs/shopping-history.md`). Rilascio e completamento sono un'unica operazione
   (`shopping.end`). Durante la spesa si vedono anche gli spuntati (§4.3,
   §7.2, §7.3).
 - **Aggiunta di item**: solo con `Write` (`Editor`, `Owner`), anche durante

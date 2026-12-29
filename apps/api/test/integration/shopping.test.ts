@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { listItems } from "../../src/db/schema/list-items.js";
 import { listMembers } from "../../src/db/schema/list-members.js";
+import { purchasedItems } from "../../src/db/schema/purchased-items.js";
 import { shoppingSessions } from "../../src/db/schema/shopping-sessions.js";
 import {
   createRecordingEventBus,
@@ -19,9 +20,12 @@ import {
   deleteUser,
   setStatus,
 } from "../../src/services/admin/admin.service.js";
+import { updateProduct } from "../../src/services/catalog/products.service.js";
 import {
   createItems,
+  deleteItem,
   getItems,
+  updateItem,
 } from "../../src/services/items/items.service.js";
 import {
   createList,
@@ -131,6 +135,12 @@ describe("shopping sessions", () => {
       .where(eq(shoppingSessions.id, id));
     return row;
   };
+
+  const purchasesOf = (sessionId: string) =>
+    harness.db
+      .select()
+      .from(purchasedItems)
+      .where(eq(purchasedItems.sessionId, sessionId));
 
   const ageSession = async (id: string, ms: number) => {
     await harness.db
@@ -541,6 +551,205 @@ describe("shopping sessions", () => {
 
       expect(await sweepEndedSessions(harness.db)).toBe(1);
       expect(await sessionRow(recent.session.id)).toBeDefined();
+    });
+  });
+
+  describe("purchases", () => {
+    /** Two items on the list, the bread in the shopper's cart. */
+    const shopBread = async () => {
+      const bread = await add("pane");
+      const milk = await add("latte");
+      const { session } = await claimOne(shopper);
+      await check(shopper, session.id, bread.id);
+      return { bread, milk, sessionId: session.id };
+    };
+
+    const ends: Array<[string, (sessionId: string) => Promise<unknown>]> = [
+      [
+        "completed",
+        (sessionId) =>
+          endSession(deps(), shopper, { ...mutation(), sessionId }),
+      ],
+      [
+        "interrupted",
+        (sessionId) => interruptSession(deps(), owner, { sessionId }),
+      ],
+      [
+        "expired",
+        async (sessionId) => {
+          await ageSession(
+            sessionId,
+            (SHOPPING_SESSION_IDLE_HOURS + 1) * HOUR_MS,
+          );
+          await expireIdleSessions(deps());
+        },
+      ],
+      [
+        "revoked",
+        () =>
+          removeMember(deps(), owner, {
+            ...mutation(),
+            listId,
+            userId: shopper,
+          }),
+      ],
+    ];
+
+    it.each(ends)(
+      "records the checked items only when %s",
+      async (reason, end) => {
+        const { bread, milk, sessionId } = await shopBread();
+        const checkedAt = (await itemRow(bread.id))?.checkedAt;
+
+        await end(sessionId);
+
+        expect((await sessionRow(sessionId))?.endReason).toBe(reason);
+        expect(await purchasesOf(sessionId)).toMatchObject([
+          {
+            tenantId: MAIN_TENANT_ID,
+            listId,
+            name: "pane",
+            categoryCode: null,
+            purchasedAt: checkedAt,
+          },
+        ]);
+        expect(await itemRow(bread.id)).toBeUndefined();
+        expect(await itemRow(milk.id)).toBeDefined();
+      },
+    );
+
+    it("files each item under the session of its own list", async () => {
+      const other = await newList();
+      await member(Role.Shopper, other, shopper);
+      const bread = await add("pane");
+      const milk = await add("latte", other);
+      const first = await claimOne(shopper);
+      const second = await claimOne(shopper, other);
+      await check(shopper, first.session.id, bread.id);
+      await setItemChecked(
+        deps(),
+        shopper,
+        {
+          ...mutation(),
+          listId: other,
+          itemId: milk.id,
+          sessionId: second.session.id,
+        },
+        true,
+      );
+
+      for (const { session } of [first, second]) {
+        await endSession(deps(), shopper, {
+          ...mutation(),
+          sessionId: session.id,
+        });
+      }
+
+      expect(await purchasesOf(first.session.id)).toMatchObject([
+        { listId, name: "pane" },
+      ]);
+      expect(await purchasesOf(second.session.id)).toMatchObject([
+        { listId: other, name: "latte" },
+      ]);
+    });
+
+    it("records a check that comes after the end, once", async () => {
+      const { milk, sessionId } = await shopBread();
+      await interruptSession(deps(), owner, { sessionId });
+      const late = { ...mutation(), listId, itemId: milk.id, sessionId };
+
+      await setItemChecked(deps(), shopper, late, true);
+      await setItemChecked(deps(), shopper, late, true);
+      await check(shopper, sessionId, milk.id);
+
+      const names = (await purchasesOf(sessionId)).map((p) => p.name);
+      expect(names.sort()).toEqual(["latte", "pane"]);
+    });
+
+    it("keeps the item as it was bought", async () => {
+      const milk = await add("latte");
+      const linked = await updateItem(deps(), owner, {
+        ...mutation(),
+        listId,
+        itemId: milk.id,
+        product: { name: "Latte intero", categoryCode: "dairy" },
+        quantity: 1.5,
+        unitCode: "l",
+        note: "fresco",
+      });
+      const productId = linked?.product?.id;
+      if (!productId) throw new Error("no product linked");
+      const { session } = await claimOne(shopper);
+      await check(shopper, session.id, milk.id);
+      await endSession(deps(), shopper, {
+        ...mutation(),
+        sessionId: session.id,
+      });
+
+      await updateProduct(deps(), owner, {
+        ...mutation(),
+        productId,
+        name: "Latte di capra",
+        categoryCode: "other",
+      });
+
+      expect(await purchasesOf(session.id)).toMatchObject([
+        {
+          name: "Latte intero",
+          categoryCode: "dairy",
+          quantity: 1.5,
+          unitCode: "l",
+          note: "fresco",
+        },
+      ]);
+    });
+
+    it("does not record an item deleted from the list", async () => {
+      const { bread, sessionId } = await shopBread();
+      await deleteItem(deps(), owner, {
+        ...mutation(),
+        listId,
+        itemId: bread.id,
+      });
+
+      await endSession(deps(), shopper, { ...mutation(), sessionId });
+
+      expect(await purchasesOf(sessionId)).toEqual([]);
+    });
+
+    it("goes with its session past the retention", async () => {
+      const old = await shopBread();
+      await endSession(deps(), shopper, {
+        ...mutation(),
+        sessionId: old.sessionId,
+      });
+      const recent = await shopBread();
+      await endSession(deps(), shopper, {
+        ...mutation(),
+        sessionId: recent.sessionId,
+      });
+      await harness.db
+        .update(shoppingSessions)
+        .set({
+          endedAt: new Date(
+            Date.now() - (SHOPPING_SESSION_RETENTION_DAYS + 1) * DAY_MS,
+          ),
+        })
+        .where(eq(shoppingSessions.id, old.sessionId));
+
+      await sweepEndedSessions(harness.db);
+
+      expect(await purchasesOf(old.sessionId)).toEqual([]);
+      expect(await purchasesOf(recent.sessionId)).toHaveLength(1);
+    });
+
+    it("goes with its list", async () => {
+      const { sessionId } = await shopBread();
+      await endSession(deps(), shopper, { ...mutation(), sessionId });
+
+      await deleteList(deps(), owner, { ...mutation(), listId });
+
+      expect(await purchasesOf(sessionId)).toEqual([]);
     });
   });
 

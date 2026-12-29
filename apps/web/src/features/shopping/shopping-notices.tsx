@@ -45,11 +45,11 @@ const Notice = ({
  * dismissed: they are news, not errors.
  */
 export default function ShoppingNotices({
-  held,
+  held = [],
   onDismissHeld,
 }: {
-  held: readonly Held[];
-  onDismissHeld: (listId: string) => void;
+  held?: readonly Held[];
+  onDismissHeld?: (listId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
@@ -96,7 +96,7 @@ export default function ShoppingNotices({
             list: listName(result.listId),
             name: result.session.userDisplayName,
           })}
-          onDismiss={() => onDismissHeld(result.listId)}
+          onDismiss={() => onDismissHeld?.(result.listId)}
         />
       ))}
     </div>

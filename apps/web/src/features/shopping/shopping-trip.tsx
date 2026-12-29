@@ -36,11 +36,12 @@ import { useIsOnline } from "@/hooks/use-is-online";
 import { itemName, sortItems } from "@/lib/cache";
 import AddItemsForm from "../list-items/add-items-form";
 import EditItemDialog from "../list-items/edit-item-dialog";
-import { groupByCategory } from "../list-items/format";
+import { groupByCategory, itemCategory } from "../list-items/format";
 import ListSelect from "../list-items/list-select";
 import { listItemsQuery } from "../lists/common/use-lists";
 import ClaimDialog from "./claim-dialog";
 import EndDialog from "./end-dialog";
+import EndTripButton from "./end-trip-button";
 import { claimableLists } from "./shoppable";
 import ShoppingItemRow from "./shopping-item-row";
 import SyncStatus from "./sync-status";
@@ -88,7 +89,7 @@ export default function ShoppingTrip({
   const all = sortItems([...itemsByList.values()].flat());
   const toBuy = all.filter((item) => item.checkedAt === null);
   const cart = all.filter((item) => item.checkedAt !== null);
-  const groups = groupByCategory(toBuy);
+  const groups = groupByCategory(toBuy, itemCategory);
 
   const writable = sessions
     .map((s) => summaryOf.get(s.listId))
@@ -105,8 +106,10 @@ export default function ShoppingTrip({
     : undefined;
 
   const [cartOpen, setCartOpen] = useState(true);
-  const [ending, setEnding] = useState<readonly ShoppingSession[] | null>(null);
+  const [ending, setEnding] = useState<ShoppingSession | null>(null);
   const [adding, setAdding] = useState(false);
+  // The trip is over: on to what was bought.
+  const leave = () => void navigate("/shopping", { replace: true });
 
   const taken = new Set(sessions.map((s) => s.listId));
   const addable = claimableLists(lists, me, taken);
@@ -162,7 +165,7 @@ export default function ShoppingTrip({
                       {t("feature.shopping.openList")}
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem onClick={() => setEnding([session])}>
+                  <DropdownMenuItem onClick={() => setEnding(session)}>
                     {t("feature.shopping.endThis")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -273,14 +276,13 @@ export default function ShoppingTrip({
               {t("feature.shopping.inCart", { count: cart.length })}
             </span>
           </div>
-          <Button
+          <EndTripButton
+            sessions={sessions}
             variant={
               toBuy.length === 0 && cart.length > 0 ? "default" : "outline"
             }
-            onClick={() => setEnding(sessions)}
-          >
-            {t("feature.shopping.end.action")}
-          </Button>
+            onEnded={leave}
+          />
         </div>
       </div>
 
@@ -289,9 +291,10 @@ export default function ShoppingTrip({
         onOpenChange={(open) => {
           if (!open) setEnding(null);
         }}
-        sessions={ending ?? []}
-        items={itemsByList}
-        names={names}
+        sessions={ending ? [ending] : []}
+        onEnded={() => {
+          if (!several) leave();
+        }}
       />
 
       <ClaimDialog

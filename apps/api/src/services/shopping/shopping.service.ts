@@ -49,6 +49,7 @@ import {
 import { claimMutation } from "../lists/mutations.js";
 import { notifyUser } from "../push/push.service.js";
 import type { PushSender } from "../push/webpush.js";
+import { recordPurchasesTx } from "./purchases.js";
 
 export interface ShoppingDeps {
   db: Database;
@@ -170,8 +171,9 @@ export const heartbeat = async (
 };
 
 /**
- * "Termina spesa": the holder ends the session, and its checked items go
- * (§7.3). Queued offline, so a session already ended, or gone, is a no-op.
+ * "Termina spesa": the holder ends the session, and its checked items go,
+ * recorded as bought (§7.3). Queued offline, so a session already ended, or
+ * gone, is a no-op.
  */
 export const endSession = async (
   deps: ShoppingDeps,
@@ -305,13 +307,13 @@ export const openSessionsByList = async (
  * | session                 | check            | uncheck |
  * |-------------------------|------------------|---------|
  * | open, the caller's      | checked          | cleared |
- * | ended, the caller's     | item deleted     | no-op   |
+ * | ended, the caller's     | item bought      | no-op   |
  * | someone else's          | FORBIDDEN        | FORBIDDEN |
  *
  * A late check records a fact, so it is not refused: it gets the effect the
- * end of the session would have had. A caller no longer allowed to shop the
- * list, a list or session gone, an item gone: discarded without an error, as
- * the client can do nothing about them.
+ * end of the session would have had: bought under it, and off the list. A
+ * caller no longer allowed to shop the list, a list or session gone, an item
+ * gone: discarded without an error, as the client can do nothing about them.
  *
  * Returns the item as it now is, or null when it is gone or nothing changed.
  */
@@ -351,10 +353,8 @@ export const setItemChecked = async (
 
       if (session.endedAt !== null) {
         if (!checked) return null;
-        const gone = await tx
-          .delete(listItems)
-          .where(item)
-          .returning({ id: listItems.id });
+        const gone = await tx.delete(listItems).where(item).returning();
+        await recordPurchasesTx(tx, session.id, gone);
         return gone.length > 0 ? "deleted" : null;
       }
 
@@ -399,8 +399,9 @@ export const setItemChecked = async (
 
 /**
  * Ends the session if still open, with the effects every end has (§7.3): its
- * list's checked items are deleted. The caller holds the list's lock. Null
- * when the session was already ended, or `stillIdle` no longer holds.
+ * list's checked items are recorded as bought and deleted. The caller holds
+ * the list's lock. Null when the session was already ended, or `stillIdle` no
+ * longer holds.
  */
 export const closeSessionTx = async (
   tx: Executor,
@@ -427,7 +428,8 @@ export const closeSessionTx = async (
     .where(
       and(eq(listItems.listId, ended.listId), isNotNull(listItems.checkedAt)),
     )
-    .returning({ id: listItems.id });
+    .returning();
+  await recordPurchasesTx(tx, sessionId, deleted);
 
   return {
     sessionId,
@@ -517,7 +519,10 @@ export const expireIdleSessions = async (
   return expired;
 };
 
-/** Deletes sessions ended more than `SHOPPING_SESSION_RETENTION_DAYS` ago. */
+/**
+ * Deletes the sessions ended more than `SHOPPING_SESSION_RETENTION_DAYS` ago
+ * and, by cascade, what they bought.
+ */
 export const sweepEndedSessions = async (db: Database): Promise<number> => {
   const cutoff = new Date(
     Date.now() - SHOPPING_SESSION_RETENTION_DAYS * MS_PER_DAY,

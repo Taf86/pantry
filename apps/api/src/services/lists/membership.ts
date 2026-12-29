@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import type { Executor } from "../../db/client.js";
 import { listMembers } from "../../db/schema/list-members.js";
@@ -9,6 +9,14 @@ import { TRPCError } from "@trpc/server";
 export interface Membership {
   permissions: number;
 }
+
+/** Joins `list_members` to `lists`, on the user's own membership. */
+export const asMember = (userId: string) =>
+  and(eq(listMembers.listId, lists.id), eq(listMembers.userId, userId));
+
+/** For the joined membership: it grants all of `required`. */
+export const memberCan = (required: number) =>
+  sql`(${listMembers.permissions} & ${required}) = ${required}`;
 
 export const getListMembership = async (
   db: Executor,

@@ -295,7 +295,7 @@ export default function NavBar() {
                   if (id === "add") void navigate(listItemsPath(lists.data));
                   if (id === "shop") {
                     const state: ShoppingLocationState = { quickClaim: true };
-                    void navigate("/shopping", { state });
+                    void navigate("/shopping/trip", { state });
                   }
                 }}
               >

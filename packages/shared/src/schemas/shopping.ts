@@ -1,5 +1,6 @@
 import * as z from "zod";
 
+import { categoryCodeSchema, unitCodeSchema } from "../catalog.js";
 import { MAX_LISTS_PER_CLAIM } from "../constants.js";
 import { entityIdSchema, mutationSchema, userIdSchema } from "./common.js";
 import { listItemSchema, type ListItem } from "./items.js";
@@ -110,3 +111,41 @@ export const checkItemInputSchema = mutationSchema.extend({
   sessionId: entityIdSchema,
 });
 export type CheckItemInput = z.infer<typeof checkItemInputSchema>;
+
+/**
+ * An ended session that bought something, as the shopping history lists it
+ * (docs/shopping-history.md §5).
+ */
+export const recentSessionSchema = z.object({
+  id: entityIdSchema,
+  listId: entityIdSchema,
+  listName: z.string(),
+  userId: userIdSchema,
+  userDisplayName: z.string(),
+  startedAt: z.string(),
+  endedAt: z.string(),
+  itemCount: z.number().int().positive(),
+});
+export type RecentSession = z.infer<typeof recentSessionSchema>;
+
+/** An item as it was when bought: later changes to its product do not show. */
+export const purchasedItemSchema = z.object({
+  id: entityIdSchema,
+  name: z.string(),
+  categoryCode: categoryCodeSchema.nullable(),
+  quantity: z.number().nullable(),
+  unitCode: unitCodeSchema.nullable(),
+  note: z.string().nullable(),
+  purchasedAt: z.string(),
+});
+export type PurchasedItem = z.infer<typeof purchasedItemSchema>;
+
+export const recentSessionDetailSchema = recentSessionSchema.extend({
+  items: z.array(purchasedItemSchema),
+});
+export type RecentSessionDetail = z.infer<typeof recentSessionDetailSchema>;
+
+export const sessionPurchasesInputSchema = z.object({
+  sessionId: entityIdSchema,
+});
+export type SessionPurchasesInput = z.infer<typeof sessionPurchasesInputSchema>;

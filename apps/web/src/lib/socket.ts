@@ -21,6 +21,7 @@ import {
   renameList,
   upsertItems,
 } from "./cache";
+import { forgetListHistory, invalidateHistory } from "./history-cache";
 import { keys } from "./keys";
 import { MUTATION } from "./mutations";
 import {
@@ -88,6 +89,7 @@ const forgetList = (
   const known = findListSummary(client, listId);
   removeListSummary(client, listId);
   client.removeQueries({ queryKey: keys.list(listId) });
+  forgetListHistory(client, listId);
 
   if (!known || isOwnExit(client, listId, me)) return null;
   return { kind, name: known.name };
@@ -124,6 +126,7 @@ export const applyServerEvent = (
     case "list.updated":
       renameList(client, event.listId, event.list.name);
       invalidateLists(client);
+      invalidateHistory(client);
       return null;
 
     case "list.deleted":
@@ -134,6 +137,8 @@ export const applyServerEvent = (
         if (event.permissions === null) {
           return forgetList(client, event.listId, "revoked");
         }
+        // Maybe just added: what the list bought before is theirs to read.
+        invalidateHistory(client);
       }
       invalidateLists(client);
       invalidateListMembers(client, event.listId);
@@ -156,6 +161,7 @@ export const applyServerEvent = (
 
     case "session.ended":
       clearActiveSession(client, event.listId, event.sessionId);
+      invalidateHistory(client);
       // One of the user's: the server says how it ended, and by whom.
       if (ownSessionOf(client, event.listId)?.id === event.sessionId) {
         void client.invalidateQueries({ queryKey: keys.shoppingSessions() });
@@ -167,6 +173,7 @@ export const applyServerEvent = (
 export const resyncAfterReconnect = (client: QueryClient): void => {
   invalidateLists(client);
   void client.invalidateQueries({ queryKey: keys.shoppingSessions() });
+  invalidateHistory(client);
   invalidateCatalog(client);
   void client.invalidateQueries({ queryKey: ["list"] });
 };

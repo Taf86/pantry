@@ -8,6 +8,7 @@ export * from "./list-members.js";
 export * from "./lists.js";
 export * from "./product-aliases.js";
 export * from "./products.js";
+export * from "./purchased-items.js";
 export * from "./push-subscriptions.js";
 export * from "./requests.js";
 export * from "./sessions.js";

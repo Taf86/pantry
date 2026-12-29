@@ -17,6 +17,8 @@ import TenantPage from "./features/admin/tenants/tenant-page";
 import RequestsPage from "./features/admin/requests/requests-page";
 import AcceptRequestPage from "./features/admin/requests/accept-request-page";
 import RequestPage from "./features/auth/request-page";
+import RecentSessionsPage from "./features/shopping/history/recent-sessions-page";
+import SessionDetailPage from "./features/shopping/history/session-detail-page";
 import ShoppingPage from "./features/shopping/shopping-page";
 // import PantriesPage from "./features/pantries/pantries-page";
 import UnknownErrorPage from "./components/errors/unknown-error-page";
@@ -69,7 +71,12 @@ const router = createBrowserRouter([
               },
               { path: "list-items", element: <ListItemsPage /> },
               { path: "list-items/:listId", element: <ListItemsPage /> },
-              { path: "shopping", element: <ShoppingPage /> },
+              { path: "shopping", element: <RecentSessionsPage /> },
+              { path: "shopping/trip", element: <ShoppingPage /> },
+              {
+                path: "shopping/history/:sessionId",
+                element: <SessionDetailPage />,
+              },
               // { path: "pantries", element: <PantriesPage /> },
               {
                 path: "admin",

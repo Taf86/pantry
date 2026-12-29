@@ -536,7 +536,21 @@
       },
       "badge": "Shopping: {{name}}",
       "cartReadOnly": "In the cart",
-      "unknownList": "a list"
+      "unknownList": "a list",
+      "history": {
+        "title": "Recent shopping",
+        "continue": "Continue shopping",
+        "you": "You",
+        "items_one": "{{count}} item",
+        "items_other": "{{count}} items",
+        "emptyTitle": "No recent shopping",
+        "empty": "What you buy stays here for 30 days, list by list.",
+        "loadFailedTitle": "Shopping history unavailable",
+        "loadFailed": "It could not be loaded. Check the network and try again.",
+        "notFoundTitle": "Shopping not found",
+        "notFound": "It is gone, or you have no access to its list.",
+        "pendingEnd": "The shopping you just ended will show up once you are back online."
+      }
     }
   },
   "category": {

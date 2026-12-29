@@ -536,7 +536,21 @@
       },
       "badge": "In spesa: {{name}}",
       "cartReadOnly": "Nel carrello",
-      "unknownList": "una lista"
+      "unknownList": "una lista",
+      "history": {
+        "title": "Spese recenti",
+        "continue": "Continua la spesa",
+        "you": "Tu",
+        "items_one": "{{count}} prodotto",
+        "items_other": "{{count}} prodotti",
+        "emptyTitle": "Nessuna spesa recente",
+        "empty": "Qui trovi per 30 giorni i prodotti acquistati, lista per lista.",
+        "loadFailedTitle": "Spese non disponibili",
+        "loadFailed": "Non è stato possibile caricarle. Controlla la rete e riprova.",
+        "notFoundTitle": "Spesa non trovata",
+        "notFound": "Non esiste più, oppure non hai accesso alla sua lista.",
+        "pendingEnd": "La spesa appena terminata comparirà quando torna la rete."
+      }
     }
   },
   "category": {

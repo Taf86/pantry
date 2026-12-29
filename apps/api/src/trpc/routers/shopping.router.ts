@@ -5,8 +5,13 @@ import {
   interruptSessionInputSchema,
   listIdInputSchema,
   mySessionsInputSchema,
+  sessionPurchasesInputSchema,
 } from "@pantry/shared";
 
+import {
+  recentSessions,
+  sessionPurchases,
+} from "../../services/shopping/purchases.js";
 import {
   activeSession,
   claimLists,
@@ -41,4 +46,10 @@ export const shoppingRouter = router({
   active: authedProcedure
     .input(listIdInputSchema)
     .query(({ ctx, input }) => activeSession(ctx, ctx.user.id, input.listId)),
+
+  recent: authedProcedure.query(({ ctx }) => recentSessions(ctx, ctx.user.id)),
+
+  purchases: authedProcedure
+    .input(sessionPurchasesInputSchema)
+    .query(({ ctx, input }) => sessionPurchases(ctx, ctx.user.id, input)),
 });

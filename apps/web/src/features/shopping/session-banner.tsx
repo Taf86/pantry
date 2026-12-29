@@ -146,7 +146,7 @@ export default function SessionBanner({
             variant="outline"
             size="xs"
             nativeButton={false}
-            render={<Link to="/shopping" />}
+            render={<Link to="/shopping/trip" />}
           >
             {t("feature.shopping.banner.goTo")}
           </Button>

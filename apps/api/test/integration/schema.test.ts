@@ -7,6 +7,8 @@ import { listMembers } from "../../src/db/schema/list-members.js";
 import { lists } from "../../src/db/schema/lists.js";
 import { productAliases } from "../../src/db/schema/product-aliases.js";
 import { products } from "../../src/db/schema/products.js";
+import { purchasedItems } from "../../src/db/schema/purchased-items.js";
+import { shoppingSessions } from "../../src/db/schema/shopping-sessions.js";
 import { tenants } from "../../src/db/schema/tenants.js";
 import { users } from "../../src/db/schema/users.js";
 import { violatedConstraint } from "../helpers/constraints.js";
@@ -406,6 +408,53 @@ describe("the phase 2 schema", () => {
           .from(listItems)
           .where(eq(listItems.id, itemId));
         expect(item?.quantity).toBe(1.5);
+      });
+    });
+
+    describe("purchased items", () => {
+      const insertPurchase = async (
+        overrides: Partial<typeof purchasedItems.$inferInsert>,
+      ) => {
+        const sessionId = crypto.randomUUID();
+        await harness.db.insert(shoppingSessions).values({
+          id: sessionId,
+          tenantId: MAIN_TENANT_ID,
+          listId,
+          userId,
+          endedAt: new Date(),
+          endReason: "completed",
+        });
+        return violatedConstraint(() =>
+          harness.db.insert(purchasedItems).values({
+            id: crypto.randomUUID(),
+            tenantId: MAIN_TENANT_ID,
+            sessionId,
+            listId,
+            name: "Latte",
+            purchasedAt: new Date(),
+            ...overrides,
+          }),
+        );
+      };
+
+      it("rejects a quantity out of range", async () => {
+        expect(await insertPurchase({ quantity: 0 })).toBe(
+          "purchased_items_quantity_check",
+        );
+      });
+
+      it("rejects a unit without a quantity", async () => {
+        expect(await insertPurchase({ unitCode: "kg" })).toBe(
+          "purchased_items_unit_quantity_check",
+        );
+      });
+
+      it("rejects a list of another tenant", async () => {
+        await makeOtherTenant();
+
+        expect(await insertPurchase({ tenantId: OTHER_TENANT_ID })).toBe(
+          "purchased_items_list_tenant_lists_fkey",
+        );
       });
     });
   });

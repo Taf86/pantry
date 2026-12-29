@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useListItems } from "../lists/common/use-lists";
 import AddItemsForm from "./add-items-form";
 import EditItemDialog from "./edit-item-dialog";
-import { groupByCategory } from "./format";
+import { groupByCategory, itemCategory } from "./format";
 import ItemRow from "./item-row";
 
 export default function ListItemsEditor({ listId }: { listId: string }) {
@@ -27,7 +27,7 @@ export default function ListItemsEditor({ listId }: { listId: string }) {
     () => (items.data ?? []).filter((item) => item.checkedAt !== null),
     [items.data],
   );
-  const groups = useMemo(() => groupByCategory(toBuy), [toBuy]);
+  const groups = useMemo(() => groupByCategory(toBuy, itemCategory), [toBuy]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = items.data?.find((item) => item.id === editingId);
 

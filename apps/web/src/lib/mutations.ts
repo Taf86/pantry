@@ -38,6 +38,7 @@ import {
   upsertListSummary,
   sortItems,
 } from "./cache";
+import { forgetListHistory, invalidateHistory } from "./history-cache";
 import { keys } from "./keys";
 import {
   adoptOwnSessions,
@@ -182,6 +183,7 @@ export const registerMutationDefaults = (client: QueryClient): void => {
     onSuccess: (_data, input: DeleteListInput) => {
       removeListSummary(client, input.listId);
       client.removeQueries({ queryKey: keys.list(input.listId) });
+      forgetListHistory(client, input.listId);
     },
     onError: (error: unknown, _input: DeleteListInput, context: unknown) => {
       const previous = (context as { previous?: ListSummary } | undefined)
@@ -226,6 +228,7 @@ export const registerMutationDefaults = (client: QueryClient): void => {
       if (input.userId === me) {
         removeListSummary(client, input.listId);
         client.removeQueries({ queryKey: keys.list(input.listId) });
+        forgetListHistory(client, input.listId);
         return;
       }
       removeListMember(client, input.listId, input.userId);
@@ -491,6 +494,8 @@ const registerShoppingMutations = (client: QueryClient): void => {
         queryKey: keys.listItems(input.listId),
         exact: true,
       });
+      // A late check is also a purchase of the session it came too late for.
+      invalidateHistory(client);
     },
     onError: (error: unknown, input: CheckItemInput, context: unknown) => {
       const previous = (context as { previous?: ListItem } | undefined)
@@ -515,6 +520,7 @@ const registerShoppingMutations = (client: QueryClient): void => {
       const checked = dropCheckedItems(client, session.listId);
       return { session, checked };
     },
+    onSuccess: () => invalidateHistory(client),
     onError: (error: unknown, _input: EndSessionInput, context: unknown) => {
       const { session, checked } =
         (context as
